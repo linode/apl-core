@@ -789,7 +789,12 @@ const deactivateGitServer = async (values: Record<string, any>) => {
   }
 }
 
+export const addDexApp = async (values: Record<string, any>): Promise<void> => {
+  if (get(values, 'apps.dex') === undefined) set(values, 'apps.dex', { enabled: false })
+}
+
 const customMigrationFunctions: Record<string, CustomMigrationFunction> = {
+  addDexApp,
   valkeyAndOauth2RedisPVCMigration,
   preservePvcStorageClassInRawValues,
   addLinodeNBAnnotations,

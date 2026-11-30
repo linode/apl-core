@@ -1,4 +1,5 @@
 import {
+  addDexApp,
   applyChanges,
   Changes,
   filterChanges,
@@ -6,6 +7,36 @@ import {
   processDeletionEntry,
 } from 'src/cmd/migrate'
 import { terminal } from '../common/debug'
+
+describe('addDexApp', () => {
+  it('creates a disabled Dex app when it is missing', async () => {
+    const values = { apps: {} }
+    await addDexApp(values)
+    expect(values.apps).toEqual({ dex: { enabled: false } })
+  })
+
+  it('preserves existing Dex configuration', async () => {
+    const values = { apps: { dex: { enabled: true, replicas: 3 } } }
+    await addDexApp(values)
+    expect(values.apps.dex).toEqual({ enabled: true, replicas: 3 })
+  })
+
+  it('writes the Dex app during the version 78 migration', async () => {
+    const deps = {
+      cd: jest.fn(),
+      rename: jest.fn(),
+      hfValues: jest.fn().mockResolvedValue({ apps: {}, versions: { specVersion: 77 } }),
+      terminal,
+      writeValues: jest.fn(),
+    }
+
+    await applyChanges([{ version: 78, customFunctions: ['addDexApp'] }], false, deps)
+    expect(deps.writeValues).toHaveBeenCalledWith(
+      { apps: { dex: { enabled: false } }, versions: { specVersion: 78 } },
+      true,
+    )
+  })
+})
 
 // Mock external dependencies at the top level - BEFORE imports
 jest.mock('uuid', () => ({
