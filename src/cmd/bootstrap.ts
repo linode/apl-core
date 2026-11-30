@@ -8,7 +8,7 @@ import { prepareEnvironment } from 'src/common/cli'
 import { DEPLOYMENT_PASSWORDS_SECRET } from 'src/common/constants'
 import { terminal } from 'src/common/debug'
 import { env, isCli } from 'src/common/envalid'
-import { ensureApiServerEndpoint, getK8sSecret, resolveApiServerEndpoint, secretId } from 'src/common/k8s'
+import { getK8sSecret, resolveApiServerEndpoint, secretId } from 'src/common/k8s'
 import { bootstrapSealedSecrets, stripAllSecrets } from 'src/common/sealed-secrets'
 import {
   ensureManifestDirectories,
@@ -119,9 +119,6 @@ export const processValues = async (
   const { VALUES_INPUT } = env
   d.log(`Loading app values from ${VALUES_INPUT}`)
   const originalValues = (await deps.loadYaml(VALUES_INPUT)) as Record<string, any>
-
-  await ensureApiServerEndpoint(originalValues, deps, d)
-
   const repoUrl = get(originalValues, 'otomi.git.repoUrl')
   const gitServerEnabled = get(originalValues, 'apps.git-server.enabled')
   if ((!repoUrl || repoUrl.includes('git-server.git-server.svc.cluster.local')) && gitServerEnabled === undefined) {

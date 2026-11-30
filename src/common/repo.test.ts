@@ -7,17 +7,25 @@ import {
   getResourceFileName,
   getResourceName,
   getTeamNameFromJsonPath,
+  loadValues,
   renderManifest,
   saveResourceGroupToFiles,
   sortTeamConfigArraysByName,
   sortUserArraysByName,
   attachGitConfig,
 } from 'src/common/repo'
+import { resolveApiServerEndpoint } from 'src/common/k8s'
+import { set } from 'lodash'
 
 jest.mock('../common/git-config', () => ({
   GIT_DEFAULT_CONFIG: jest.requireActual('../common/git-config').GIT_DEFAULT_CONFIG,
   getGitCredentials: jest.fn().mockResolvedValue({ repoUrl: 'test-repo' }),
   getOldGitCredentials: jest.fn(),
+}))
+
+jest.mock('../common/k8s', () => ({
+  ...jest.requireActual('../common/k8s'),
+  resolveApiServerEndpoint: jest.fn(),
 }))
 
 describe('getFilePath', () => {
@@ -798,7 +806,7 @@ describe('AplCatalog', () => {
   })
 })
 
-describe('attachGitConfig', () => {
+describe('loading dynamic cluster values', () => {
   const { getGitCredentials, getOldGitCredentials } = require('../common/git-config')
   const originalNodeEnv = process.env.NODE_ENV
 
@@ -810,75 +818,150 @@ describe('attachGitConfig', () => {
     process.env.NODE_ENV = originalNodeEnv
   })
 
-  it('should set otomi.git from stored git config, with added defaults', async () => {
-    const spec = {}
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.git).toEqual({ repoUrl: 'test-repo', branch: 'main', email: 'pipeline@cluster.local' })
-  })
+  describe('attachClusterValues', () => {
+    const resolveEndpoint = jest.mocked(resolveApiServerEndpoint)
+    let cluster: Record<string, any>
+    let deps: { loadToSpec: jest.Mock }
 
-  it('should return the same spec object (mutates in place)', async () => {
-    const spec = { existing: 'value' }
-    const result = await attachGitConfig(spec)
-    expect(result).toBe(spec)
-  })
+    beforeEach(() => {
+      process.env.NODE_ENV = 'production'
+      cluster = { name: 'demo', provider: 'linode' }
+      resolveEndpoint.mockReset().mockResolvedValue({ ips: ['172.233.54.96'], port: 8443 })
+      deps = {
+        loadToSpec: jest.fn(async (spec, fileMap: FileMap) => {
+          if (fileMap.kind === 'AplCluster') {
+            await Promise.resolve()
+            set(spec, 'cluster', { ...cluster })
+          }
+        }),
+      }
+    })
 
-  it('should preserve existing otomi keys outside of git', async () => {
-    const spec = { otomi: { adminPassword: 'secret', git: { repoUrl: 'old' } } }
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.adminPassword).toBe('secret')
-    expect((spec as any).otomi.git.repoUrl).toBe('test-repo')
-  })
+    it('attaches the resolved endpoint and Git configuration to the loaded values', async () => {
+      const values = await loadValues('/tmp/values', deps)
 
-  it('should preserve current values in test mode', async () => {
-    process.env.NODE_ENV = 'test'
-    const spec = { otomi: { adminPassword: 'secret', git: { repoUrl: 'old' } } }
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.adminPassword).toBe('secret')
-    expect((spec as any).otomi.git.repoUrl).toBe('old')
-  })
+      expect(values.cluster).toEqual({
+        name: 'demo',
+        provider: 'linode',
+        apiServerIps: ['172.233.54.96'],
+        apiServerPort: 8443,
+      })
+      expect(values.otomi.git).toEqual({ repoUrl: 'test-repo', branch: 'main', email: 'pipeline@cluster.local' })
+      expect(resolveEndpoint).toHaveBeenCalledTimes(1)
+    })
 
-  it('should only set defaults in test mode', async () => {
-    process.env.NODE_ENV = 'test'
-    const spec = { otomi: { adminPassword: 'secret' } }
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.git).toEqual({
-      repoUrl: 'http://git-server.git-server.svc.cluster.local/otomi/values.git',
-      branch: 'main',
-      email: 'pipeline@cluster.local',
-      username: 'otomi-admin',
+    it('rejects when resolution finds no endpoint', async () => {
+      resolveEndpoint.mockResolvedValue(undefined)
+
+      await expect(loadValues('/tmp/values', deps)).rejects.toThrow('Could not resolve kube-apiserver endpoint')
+    })
+
+    it('rejects when resolution fails', async () => {
+      resolveEndpoint.mockRejectedValue(new Error('unreachable'))
+
+      await expect(loadValues('/tmp/values', deps)).rejects.toThrow('Could not resolve kube-apiserver endpoint')
+    })
+
+    it('preserves a loaded endpoint and defaults its missing port', async () => {
+      cluster.apiServerIps = ['1.2.3.4']
+
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual({ ...cluster, apiServerPort: 6443 })
+      expect(resolveEndpoint).not.toHaveBeenCalled()
+    })
+
+    it('preserves a loaded endpoint and its configured port', async () => {
+      cluster.apiServerIps = ['1.2.3.4']
+      cluster.apiServerPort = 1234
+
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(cluster)
+      expect(resolveEndpoint).not.toHaveBeenCalled()
+    })
+
+    it('skips endpoint resolution in test mode', async () => {
+      process.env.NODE_ENV = 'test'
+
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(cluster)
+      expect(resolveEndpoint).not.toHaveBeenCalled()
     })
   })
 
-  it('should attach all fields returned by getGitCredentials', async () => {
-    getGitCredentials.mockResolvedValueOnce({
-      repoUrl: 'https://git.example.com',
-      username: 'admin',
-      branch: 'main',
+  describe('attachGitConfig', () => {
+    it('should set otomi.git from stored git config, with added defaults', async () => {
+      const spec = {}
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.git).toEqual({ repoUrl: 'test-repo', branch: 'main', email: 'pipeline@cluster.local' })
     })
-    const spec = {}
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.git).toEqual({
-      repoUrl: 'https://git.example.com',
-      username: 'admin',
-      branch: 'main',
-      email: 'pipeline@cluster.local',
-    })
-  })
 
-  it('should fall back to getOldGitCredentials if getGitCredentials is not available', async () => {
-    getGitCredentials.mockResolvedValueOnce(undefined)
-    getOldGitCredentials.mockResolvedValueOnce({
-      repoUrl: 'https://gitea.example.com',
-      username: 'admin',
-      branch: 'main',
+    it('should return the same spec object (mutates in place)', async () => {
+      const spec = { existing: 'value' }
+      const result = await attachGitConfig(spec)
+      expect(result).toBe(spec)
     })
-    const spec = {}
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.git).toEqual({
-      repoUrl: 'https://gitea.example.com',
-      username: 'admin',
-      branch: 'main',
-      email: 'pipeline@cluster.local',
+
+    it('should preserve existing otomi keys outside of git', async () => {
+      const spec = { otomi: { adminPassword: 'secret', git: { repoUrl: 'old' } } }
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.adminPassword).toBe('secret')
+      expect((spec as any).otomi.git.repoUrl).toBe('test-repo')
+    })
+
+    it('should preserve current values in test mode', async () => {
+      process.env.NODE_ENV = 'test'
+      const spec = { otomi: { adminPassword: 'secret', git: { repoUrl: 'old' } } }
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.adminPassword).toBe('secret')
+      expect((spec as any).otomi.git.repoUrl).toBe('old')
+    })
+
+    it('should only set defaults in test mode', async () => {
+      process.env.NODE_ENV = 'test'
+      const spec = { otomi: { adminPassword: 'secret' } }
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.git).toEqual({
+        repoUrl: 'http://git-server.git-server.svc.cluster.local/otomi/values.git',
+        branch: 'main',
+        email: 'pipeline@cluster.local',
+        username: 'otomi-admin',
+      })
+    })
+
+    it('should attach all fields returned by getGitCredentials', async () => {
+      getGitCredentials.mockResolvedValueOnce({
+        repoUrl: 'https://git.example.com',
+        username: 'admin',
+        branch: 'main',
+      })
+      const spec = {}
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.git).toEqual({
+        repoUrl: 'https://git.example.com',
+        username: 'admin',
+        branch: 'main',
+        email: 'pipeline@cluster.local',
+      })
+    })
+
+    it('should fall back to getOldGitCredentials if getGitCredentials is not available', async () => {
+      getGitCredentials.mockResolvedValueOnce(undefined)
+      getOldGitCredentials.mockResolvedValueOnce({
+        repoUrl: 'https://gitea.example.com',
+        username: 'admin',
+        branch: 'main',
+      })
+      const spec = {}
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.git).toEqual({
+        repoUrl: 'https://gitea.example.com',
+        username: 'admin',
+        branch: 'main',
+        email: 'pipeline@cluster.local',
+      })
     })
   })
 })
