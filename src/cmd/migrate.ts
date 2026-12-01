@@ -16,11 +16,9 @@ import { EXTERNAL_SECRET_PARAMS, SEALED_SECRETS_NAMESPACE } from '../common/cons
 import {
   applyCrd,
   createUpdateGenericSecret,
-  ensureApiServerEndpoint,
   getArgoCdApp,
   getK8sSecret,
   k8s,
-  resolveApiServerEndpoint,
   setArgoCdAppSync,
 } from '../common/k8s'
 import { generate } from 'generate-password'
@@ -787,10 +785,6 @@ const migrateGeneratedSecrets = async (values: Record<string, any>) => {
   }
 }
 
-const backfillApiServerEndpoint = async (values: Record<string, any>) => {
-  await ensureApiServerEndpoint(values, { resolveApiServerEndpoint }, terminal('backfillApiServerEndpoint'))
-}
-
 const deactivateGitServer = async (values: Record<string, any>) => {
   const d = terminal('deactivateGitServer')
   if (
@@ -812,7 +806,6 @@ const customMigrationFunctions: Record<string, CustomMigrationFunction> = {
   removeSopsConfig,
   migrateGeneratedSecrets,
   deactivateGitServer,
-  backfillApiServerEndpoint,
 }
 
 /**
