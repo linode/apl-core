@@ -13,14 +13,7 @@ import { BasicArguments, getParsedArgs, setParsedArgs } from 'src/common/yargs'
 import { Argv } from 'yargs'
 import { cd, sleep } from 'zx'
 import { EXTERNAL_SECRET_PARAMS, SEALED_SECRETS_NAMESPACE } from '../common/constants'
-import {
-  applyCrd,
-  createUpdateGenericSecret,
-  getArgoCdApp,
-  getK8sSecret,
-  k8s,
-  setArgoCdAppSync,
-} from '../common/k8s'
+import { applyCrd, createUpdateGenericSecret, getArgoCdApp, getK8sSecret, k8s, setArgoCdAppSync } from '../common/k8s'
 import { generate } from 'generate-password'
 
 const cmdName = getFilename(__filename)
