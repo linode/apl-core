@@ -15,8 +15,6 @@ import {
   attachGitConfig,
 } from 'src/common/repo'
 import { set } from 'lodash'
-import { resolveApiServerEndpoint } from './k8s'
-import { getGitCredentials } from './git-config'
 
 jest.mock('../common/git-config', () => ({
   GIT_DEFAULT_CONFIG: jest.requireActual('../common/git-config').GIT_DEFAULT_CONFIG,
