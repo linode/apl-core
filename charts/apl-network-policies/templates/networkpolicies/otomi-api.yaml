@@ -14,6 +14,7 @@ spec:
       app.kubernetes.io/name: otomi-api
   policyTypes:
     - Ingress
+    - Egress
   ingress:
     - ports:
         # Allow ingress to api endpoint
@@ -38,10 +39,10 @@ spec:
         - namespaceSelector:
             matchLabels:
               name: otomi
+  {{- if .Values.otomiApi.apiServerIps }}
   egress:
-    {{- if .Values.otomiApi.apiServerIps }}
     # The Service's ClusterIP doesn't work here: CNIs enforce egress post-DNAT
-    # against the real backends, resolved by the operator at bootstrap. An HA
+    # against the real backends, resolved by the operator. An HA
     # control plane can have more than one, so all of them are allowed.
     - to:
         {{- range .Values.otomiApi.apiServerIps }}
@@ -51,5 +52,5 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.otomiApi.apiServerResolvedPort }}
-    {{- end }}
+  {{- end }}
 {{- end }}
