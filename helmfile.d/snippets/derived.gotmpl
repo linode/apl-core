@@ -26,6 +26,11 @@
 {{- $giteaUrl := printf "https://gitea.%s" $domainSuffix }}
 {{- $keycloakBaseUrl := printf "https://keycloak.%s" $domainSuffix }}
 {{- $dexDomain := printf "dex.%s" $domainSuffix }}
+{{- /* Watched namespaces: where Reloader acts on a changed Secret and starts config restarts. A new consumer adds its namespace here. */}}
+{{- $reloaderWatchedNamespaces := list }}
+{{- if $a | get "dex.enabled" false }}
+  {{- $reloaderWatchedNamespaces = append $reloaderWatchedNamespaces "dex" }}
+{{- end }}
 {{- $oidcBaseUrl := printf "%s/realms/otomi" $keycloakBaseUrl }}
 {{- $oidcWellKnownUrl := printf "%s/.well-known/openid-configuration" $oidcBaseUrl }}
 {{- $oidcBaseUrlBackchannel := "http://keycloak-keycloakx-http.keycloak:8080/realms/otomi" }}
@@ -60,7 +65,8 @@
   {{- $oidcJwksUrlBackchannel = printf "%s/keys" $dexBaseUrlBackchannel }}
   {{- $oidcLogoutUrl = printf "%s/logout" $dexBaseUrl }}
   {{- $oidcClientID = $a.dex.idp.clientID }}
-  {{- $oidcScopes = list "openid" "email" "profile" "groups" }}
+  {{- /* Dex only issues refresh tokens for offline_access; Keycloak issued them always. */}}
+  {{- $oidcScopes = list "openid" "email" "profile" "groups" "offline_access" }}
   {{- $oidcClientSecretKey = "dex" }}
   {{- $oidcClientSecretProperty = "idpClientSecret" }}
   {{- /* Dex has no browser-redirect logout; oauth2-proxy ends the session via this backchannel call instead. */}}
@@ -262,6 +268,7 @@ environments:
           giteaDbUsername: gitea
           keycloakDomain: {{ printf "keycloak.%s" $domainSuffix }}
           dexDomain: {{ $dexDomain }}
+          reloaderWatchedNamespaces: {{ $reloaderWatchedNamespaces | toJson }}
           harborDomain: {{ printf "harbor.%s" $domainSuffix }}
           tlsSecretName: {{ $tlsSecretName }}
           egressGatewayName: {{ $egressGatewayName }}

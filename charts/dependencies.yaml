@@ -3,20 +3,20 @@ description: APL Helm chart dependencies
 dependencies:
   - name: argo-cd
     alias: argocd
-    version: 10.11.7
+    version: 10.20.0
     repository: https://argoproj.github.io/argo-helm
   - name: argocd-image-updater
-    version: 1.4.2
+    version: 1.5.0
     repository: oci://ghcr.io/argoproj/argo-helm/argocd-image-updater
   - name: cert-manager
     version: v1.21.3
     repository: https://charts.jetstack.io
   - name: cloudnative-pg
-    version: 0.29.1
+    version: 0.29.2
     repository: https://cloudnative-pg.github.io/charts
   - name: plugin-barman-cloud
     alias: cloudnative-pg-plugin-barman-cloud
-    version: 0.8.1
+    version: 0.9.0
     repository: https://cloudnative-pg.github.io/charts
   - name: cloud-firewall-crd
     version: 0.2.0
@@ -32,7 +32,7 @@ dependencies:
     version: 1.21.1
     repository: https://kubernetes-sigs.github.io/external-dns
   - name: external-secrets
-    version: 2.14.0
+    version: 2.15.0
     repository: https://charts.external-secrets.io
   - name: gitea
     version: 12.7.0
@@ -55,6 +55,9 @@ dependencies:
   - name: istiod
     version: 1.30.8
     repository: https://istio-release.storage.googleapis.com/charts
+  - name: reloader
+    version: 2.2.21
+    repository: https://stakater.github.io/stakater-charts
   - name: ztunnel
     version: 1.30.8
     repository: https://istio-release.storage.googleapis.com/charts
@@ -85,7 +88,7 @@ dependencies:
     version: 3.14.0
     repository: https://kubernetes-sigs.github.io/metrics-server
   - name: oauth2-proxy
-    version: 10.7.1
+    version: 10.7.4
     repository: https://oauth2-proxy.github.io/manifests
   - name: opentelemetry-operator
     alias: otel-operator
