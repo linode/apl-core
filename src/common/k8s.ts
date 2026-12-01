@@ -141,11 +141,12 @@ export const ensureApiServerEndpoint = async (
   } catch (error) {
     d.error(`Failed to resolve kube-apiserver endpoint: ${(error as Error).message}`)
   }
-  if (!endpoint) {
-    throw new Error('Could not resolve kube-apiserver endpoint. otomi-api will be unable to reach the apiserver.')
+  if (endpoint) {
+    set(values, 'cluster.apiServerIps', endpoint.ips)
+    set(values, 'cluster.apiServerPort', endpoint.port)
+  } else {
+    d.warn('Could not resolve kube-apiserver endpoint. Not applying egress control towards kube-apiserver.')
   }
-  set(values, 'cluster.apiServerIps', endpoint.ips)
-  set(values, 'cluster.apiServerPort', endpoint.port)
 }
 
 export const getK8sSecret = async (
