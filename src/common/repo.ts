@@ -535,8 +535,7 @@ export async function attachGitConfig(spec: Record<string, any>): Promise<Record
 }
 
 /**
- * Adds dynamic values read from a cluster and not stored in Git values, but used
- * in templates as if they were part of the values.
+ * Adds dynamic values read from a cluster.
  */
 export async function attachClusterValues(spec: Record<string, any>): Promise<Record<string, any>> {
   await attachGitConfig(spec)
@@ -544,11 +543,12 @@ export async function attachClusterValues(spec: Record<string, any>): Promise<Re
   return spec
 }
 
+/**
+ * Drops dynamic values that are read from the cluster, but should not be written back to the values repository.
+ */
 export function detachClusterValues(spec: Record<string, any>): Record<string, any> {
   if (process.env.NODE_ENV !== 'test') {
     unset(spec, 'otomi.git')
-    unset(spec, 'cluster.apiServerIps')
-    unset(spec, 'cluster.apiServerEndpoint')
   }
   return spec
 }

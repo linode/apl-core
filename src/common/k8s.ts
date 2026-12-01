@@ -131,9 +131,11 @@ export const ensureApiServerEndpoint = async (
   const apiServerIps = get(values, 'cluster.apiServerIps')
   if (Array.isArray(apiServerIps) && apiServerIps.length) {
     if (!get(values, 'cluster.apiServerPort')) set(values, 'cluster.apiServerPort', 6443)
+  }
+  if (process.env.NODE_ENV === 'test') {
+    // In test mode, keep static values
     return
   }
-  if (process.env.NODE_ENV === 'test') return
 
   let endpoint: { ips: string[]; port: number } | undefined
   try {
@@ -145,7 +147,7 @@ export const ensureApiServerEndpoint = async (
     set(values, 'cluster.apiServerIps', endpoint.ips)
     set(values, 'cluster.apiServerPort', endpoint.port)
   } else {
-    d.warn('Could not resolve kube-apiserver endpoint. Not applying egress control towards kube-apiserver.')
+    d.warn('Could not resolve kube-apiserver endpoint. Keeping last-known values if applicable.')
   }
 }
 

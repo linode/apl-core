@@ -15,6 +15,8 @@ import {
   attachGitConfig,
 } from 'src/common/repo'
 import { set } from 'lodash'
+import { resolveApiServerEndpoint } from './k8s'
+import { getGitCredentials } from './git-config'
 
 jest.mock('../common/git-config', () => ({
   GIT_DEFAULT_CONFIG: jest.requireActual('../common/git-config').GIT_DEFAULT_CONFIG,
@@ -856,7 +858,7 @@ describe('loading dynamic cluster values', () => {
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
     })
 
-    it('only attaches git config if resolution finds no endpoint', async () => {
+    it('attaches only git config if resolution finds no endpoint', async () => {
       resolveApiServerEndpoint.mockResolvedValue(undefined)
       const values = await loadValues('/tmp/values', deps)
 
@@ -876,7 +878,34 @@ describe('loading dynamic cluster values', () => {
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
     })
 
-    it('preserves a loaded endpoint and defaults its missing port', async () => {
+    it('keeps cluster values if resolution finds no endpoint', async () => {
+      resolveApiServerEndpoint.mockResolvedValue(undefined)
+      mockCluster = {
+        ...mockCluster,
+        apiServerIps: ['172.233.54.96'],
+        apiServerPort: 8443,
+      }
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(mockCluster)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps cluster values if when resolution fails', async () => {
+      resolveApiServerEndpoint.mockRejectedValue(new Error('unreachable'))
+      mockCluster = {
+        ...mockCluster,
+        apiServerIps: ['172.233.54.96'],
+        apiServerPort: 8443,
+      }
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(mockCluster)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+    })
+
+    it('in test mode, preserves a loaded endpoint and defaults its missing port', async () => {
+      process.env.NODE_ENV = 'test'
       mockCluster.apiServerIps = ['1.2.3.4']
 
       const values = await loadValues('/tmp/values', deps)
@@ -885,18 +914,10 @@ describe('loading dynamic cluster values', () => {
       expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
     })
 
-    it('preserves a loaded endpoint and its configured port', async () => {
+    it('in test mode, preserves a loaded endpoint and its configured port', async () => {
+      process.env.NODE_ENV = 'test'
       mockCluster.apiServerIps = ['1.2.3.4']
       mockCluster.apiServerPort = 1234
-
-      const values = await loadValues('/tmp/values', deps)
-
-      expect(values.cluster).toEqual(mockCluster)
-      expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
-    })
-
-    it('skips endpoint resolution in test mode', async () => {
-      process.env.NODE_ENV = 'test'
 
       const values = await loadValues('/tmp/values', deps)
 

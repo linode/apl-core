@@ -1252,7 +1252,8 @@ describe('ensureApiServerEndpoint', () => {
     expect(values.cluster).toMatchObject({ apiServerIps: ['172.233.54.96', '172.233.54.97'], apiServerPort: 6443 })
   })
 
-  it('does not override apiServerIps and apiServerPort already set', async () => {
+  it('in test-mode does not override apiServerIps and apiServerPort already set', async () => {
+    process.env.NODE_ENV = 'test'
     const values: Record<string, any> = { cluster: { apiServerIps: ['1.2.3.4'], apiServerPort: 1234 } }
     const deps = { resolveApiServerEndpoint: jest.fn() }
 
@@ -1262,14 +1263,14 @@ describe('ensureApiServerEndpoint', () => {
     expect(deps.resolveApiServerEndpoint).not.toHaveBeenCalled()
   })
 
-  it('defaults apiServerPort to 6443 when the user sets only apiServerIps', async () => {
+  it('defaults apiServerPort to 6443 when the user sets only apiServerIps and cluster does not resolve', async () => {
     const values: Record<string, any> = { cluster: { apiServerIps: ['1.2.3.4'] } }
     const deps = { resolveApiServerEndpoint: jest.fn() }
 
     await ensureApiServerEndpoint(values, deps, terminal('test'))
 
     expect(values.cluster).toMatchObject({ apiServerIps: ['1.2.3.4'], apiServerPort: 6443 })
-    expect(deps.resolveApiServerEndpoint).not.toHaveBeenCalled()
+    expect(deps.resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
   })
 
   it('skips resolution when NODE_ENV is test', async () => {
