@@ -1,3 +1,4 @@
+import { env } from './envalid'
 import { existsSync, rmSync } from 'fs'
 import { rm, writeFile } from 'fs/promises'
 import { globSync } from 'glob'
@@ -539,7 +540,14 @@ export async function attachGitConfig(spec: Record<string, any>): Promise<Record
  */
 export async function attachClusterValues(spec: Record<string, any>): Promise<Record<string, any>> {
   await attachGitConfig(spec)
-  await ensureApiServerEndpoint(spec, { resolveApiServerEndpoint }, terminal('repo:attachClusterValues'))
+  const updatedApiServer = await ensureApiServerEndpoint(
+    spec,
+    { resolveApiServerEndpoint },
+    terminal('repo:attachClusterValues'),
+  )
+  if (updatedApiServer) {
+    await saveValues(env.ENV_DIR, { cluster: spec.cluster }, {})
+  }
   return spec
 }
 
