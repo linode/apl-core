@@ -24,10 +24,6 @@ otomiApi:
   apiServerIps: {{ $v.cluster.apiServerIps | toJson }}
   apiServerResolvedPort: {{ $v.cluster.apiServerPort }}
 
-  # Used when apiServerIps above wasn't resolved. LKE uses 6443 besides 443.
-  apiServerPorts:
-    - 6443
-
   # Private, CGNAT and link-local (cloud metadata) ranges
   blockedEgressCidrsV4:
     - '10.0.0.0/8'
