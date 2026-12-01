@@ -282,10 +282,12 @@ definitions:
         type: array
         items:
           type: string
-        description: kube-apiserver's real backend IPs, resolved at bootstrap.
+        description: kube-apiserver's real backend IPs, resolved by operator.
       apiServerPort:
         type: integer
-        description: kube-apiserver's real backend port, resolved at bootstrap.
+        minimum: 1
+        maximum: 65535
+        description: kube-apiserver's real backend port, resolved by operator.
       domainSuffix:
         $ref: '#/definitions/domain'
         description: Domain suffix for the cluster. Also added to list of dns zones in the Otomi Console.
