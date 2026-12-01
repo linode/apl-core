@@ -14,12 +14,11 @@ import {
   sortUserArraysByName,
   attachGitConfig,
 } from 'src/common/repo'
-import { resolveApiServerEndpoint } from 'src/common/k8s'
 import { set } from 'lodash'
 
 jest.mock('../common/git-config', () => ({
   GIT_DEFAULT_CONFIG: jest.requireActual('../common/git-config').GIT_DEFAULT_CONFIG,
-  getGitCredentials: jest.fn().mockResolvedValue({ repoUrl: 'test-repo' }),
+  getGitCredentials: jest.fn(),
   getOldGitCredentials: jest.fn(),
 }))
 
@@ -808,77 +807,92 @@ describe('AplCatalog', () => {
 
 describe('loading dynamic cluster values', () => {
   const { getGitCredentials, getOldGitCredentials } = require('../common/git-config')
+  const { resolveApiServerEndpoint } = require('../common/k8s')
   const originalNodeEnv = process.env.NODE_ENV
 
   beforeEach(async () => {
     process.env.NODE_ENV = 'production'
+    getGitCredentials.mockResolvedValue({ repoUrl: 'test-repo' })
   })
 
   afterEach(async () => {
     process.env.NODE_ENV = originalNodeEnv
+    jest.resetAllMocks()
   })
 
   describe('attachClusterValues', () => {
-    const resolveEndpoint = jest.mocked(resolveApiServerEndpoint)
-    let cluster: Record<string, any>
+    const mockGitConfig: Record<string, any> = {
+      repoUrl: 'test-repo',
+      branch: 'main',
+      email: 'pipeline@cluster.local',
+      username: undefined,
+    }
+    let mockCluster: Record<string, any>
     let deps: { loadToSpec: jest.Mock }
 
     beforeEach(() => {
-      process.env.NODE_ENV = 'production'
-      cluster = { name: 'demo', provider: 'linode' }
-      resolveEndpoint.mockReset().mockResolvedValue({ ips: ['172.233.54.96'], port: 8443 })
+      mockCluster = { name: 'demo', provider: 'linode' }
       deps = {
         loadToSpec: jest.fn(async (spec, fileMap: FileMap) => {
           if (fileMap.kind === 'AplCluster') {
             await Promise.resolve()
-            set(spec, 'cluster', { ...cluster })
+            set(spec, 'cluster', mockCluster)
           }
         }),
       }
     })
 
     it('attaches the resolved endpoint and Git configuration to the loaded values', async () => {
+      resolveApiServerEndpoint.mockResolvedValue({ ips: ['172.233.54.96'], port: 8443 })
       const values = await loadValues('/tmp/values', deps)
 
       expect(values.cluster).toEqual({
-        name: 'demo',
-        provider: 'linode',
+        ...mockCluster,
         apiServerIps: ['172.233.54.96'],
         apiServerPort: 8443,
       })
-      expect(values.otomi.git).toEqual({ repoUrl: 'test-repo', branch: 'main', email: 'pipeline@cluster.local' })
-      expect(resolveEndpoint).toHaveBeenCalledTimes(1)
+      expect(values.otomi.git).toEqual(mockGitConfig)
+      expect(getGitCredentials).toHaveBeenCalledTimes(1)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
     })
 
-    it('rejects when resolution finds no endpoint', async () => {
-      resolveEndpoint.mockResolvedValue(undefined)
+    it('only attaches git config if resolution finds no endpoint', async () => {
+      resolveApiServerEndpoint.mockResolvedValue(undefined)
+      const values = await loadValues('/tmp/values', deps)
 
-      await expect(loadValues('/tmp/values', deps)).rejects.toThrow('Could not resolve kube-apiserver endpoint')
+      expect(values.cluster).toEqual(mockCluster)
+      expect(values.otomi.git).toEqual(mockGitConfig)
+      expect(getGitCredentials).toHaveBeenCalledTimes(1)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
     })
 
-    it('rejects when resolution fails', async () => {
-      resolveEndpoint.mockRejectedValue(new Error('unreachable'))
+    it('attaches only git config if when resolution fails', async () => {
+      resolveApiServerEndpoint.mockRejectedValue(new Error('unreachable'))
+      const values = await loadValues('/tmp/values', deps)
 
-      await expect(loadValues('/tmp/values', deps)).rejects.toThrow('Could not resolve kube-apiserver endpoint')
+      expect(values.cluster).toEqual(mockCluster)
+      expect(values.otomi.git).toEqual(mockGitConfig)
+      expect(getGitCredentials).toHaveBeenCalledTimes(1)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
     })
 
     it('preserves a loaded endpoint and defaults its missing port', async () => {
-      cluster.apiServerIps = ['1.2.3.4']
+      mockCluster.apiServerIps = ['1.2.3.4']
 
       const values = await loadValues('/tmp/values', deps)
 
-      expect(values.cluster).toEqual({ ...cluster, apiServerPort: 6443 })
-      expect(resolveEndpoint).not.toHaveBeenCalled()
+      expect(values.cluster).toEqual({ ...mockCluster, apiServerPort: 6443 })
+      expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
     })
 
     it('preserves a loaded endpoint and its configured port', async () => {
-      cluster.apiServerIps = ['1.2.3.4']
-      cluster.apiServerPort = 1234
+      mockCluster.apiServerIps = ['1.2.3.4']
+      mockCluster.apiServerPort = 1234
 
       const values = await loadValues('/tmp/values', deps)
 
-      expect(values.cluster).toEqual(cluster)
-      expect(resolveEndpoint).not.toHaveBeenCalled()
+      expect(values.cluster).toEqual(mockCluster)
+      expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
     })
 
     it('skips endpoint resolution in test mode', async () => {
@@ -886,8 +900,8 @@ describe('loading dynamic cluster values', () => {
 
       const values = await loadValues('/tmp/values', deps)
 
-      expect(values.cluster).toEqual(cluster)
-      expect(resolveEndpoint).not.toHaveBeenCalled()
+      expect(values.cluster).toEqual(mockCluster)
+      expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
     })
   })
 

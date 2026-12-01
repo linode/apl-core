@@ -1282,22 +1282,4 @@ describe('ensureApiServerEndpoint', () => {
     expect(values.cluster.apiServerIps).toBeUndefined()
     expect(deps.resolveApiServerEndpoint).not.toHaveBeenCalled()
   })
-
-  it('throws when resolution finds nothing', async () => {
-    const values: Record<string, any> = { cluster: {} }
-    const deps = { resolveApiServerEndpoint: jest.fn().mockResolvedValue(undefined) }
-
-    await expect(ensureApiServerEndpoint(values, deps, terminal('test'))).rejects.toThrow(
-      'Could not resolve kube-apiserver endpoint',
-    )
-  })
-
-  it('throws when resolution rejects', async () => {
-    const values: Record<string, any> = { cluster: {} }
-    const deps = { resolveApiServerEndpoint: jest.fn().mockRejectedValue(new Error('unreachable')) }
-
-    await expect(ensureApiServerEndpoint(values, deps, terminal('test'))).rejects.toThrow(
-      'Could not resolve kube-apiserver endpoint',
-    )
-  })
 })
