@@ -30,6 +30,8 @@ describe('Kubernetes HTTP logging', () => {
       {
         text: async () => 'response secret',
         binary: async () => Buffer.from('response secret'),
+        // @ts-ignore
+        stream: async () => null,
       },
     )
     resolve(response)
