@@ -46,6 +46,17 @@ appsInfo:
     about: CloudNativePG is an open source operator designed to manage PostgreSQL workloads on any supported Kubernetes cluster running in private, public, hybrid, or multi-cloud environments.
     integration: CloudNativePG is used by App Platform to provide PostgreSQL database for various applications. In the values you can configure a storageprovider for backups. The backups can be enabled in settings.
     chartName: cloudnative-pg
+  dex:
+    title: Dex
+    appVersion: 2.46.0
+    repo: https://github.com/dexidp/dex
+    maintainers: Dex contributors
+    relatedLinks:
+      - https://dexidp.io/docs/
+    license: Apache 2.0
+    dependencies: None
+    about: Dex is an OpenID Connect identity provider that supports authentication through external identity providers.
+    integration: App Platform can use Dex as its authentication provider, configured through the platform OIDC settings.
   external-dns:
     title: External DNS
     appVersion: 0.23.0
