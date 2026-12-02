@@ -109,6 +109,8 @@ adminApps:
     tags: [ingress, security, tls]
   - name: cnpg
     tags: [database]
+  - name: dex
+    tags: [auth, sso]
   - name: tty
     tags: [tty]
     isShared: true
