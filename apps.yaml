@@ -206,24 +206,6 @@ appsInfo:
     license: Apache 2.0
     about: Prometheus is a systems and service monitoring system. It collects metrics from configured targets at given intervals, evaluates rule expressions, displays the results, and can trigger alerts when specified conditions are observed.
     integration: Prometheus can be activated to aggregate all platform metrics and store them in a storage endpoint of choice (defaults to PVC). When App Platform is configured in multi-tenancy mode, each team will be provided with a dedicated Prometheus instance. This instance can be used to aggregate custom team metrics.
-  rabbitmq:
-    title: RabbitMQ
-    appVersion: 2.16.1
-    repo: https://github.com/rabbitmq/cluster-operator
-    maintainers: RabbitMQ
-    relatedLinks:
-      - https://www.rabbitmq.com
-    license: MPL-2.0 license
-    dependencies: None
-    about: RabbitMQ is the most widely deployed open source message broker.
-    integration: App Platform install the RabbitMQ-Cluster-Kubernetes-Operator, afterwards users can use the RabbitMQ Catalog item to create RabbitMQ-cluster with queues and policies.
-    isDeprecated: true
-    deprecationInfo:
-      message: RabbitMQ is being deprecated.
-      reasons:
-        - RabbitMQ will no longer be maintained as part of App Platform.
-      options:
-        - Click 'I understand' to continue using RabbitMQ.
   sealed-secrets:
     title: Sealed Secrets
     appVersion: 0.41.2
