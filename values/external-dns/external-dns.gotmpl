@@ -1,7 +1,7 @@
 {{- $v := .Values }}
 {{- $externalDns := $v.apps | get "external-dns" }}
 {{- $dns := $v | get "dns" dict }}
-{{- $isWebhookProvider := or (hasKey $dns.provider "akamai") (hasKey $dns.provider "digialocean") }}
+{{- $isWebhookProvider := or (hasKey $dns.provider "akamai") (hasKey $dns.provider "digitalocean") }}
 sources:
 - gateway-httproute
 - gateway-tlsroute
