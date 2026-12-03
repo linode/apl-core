@@ -23,6 +23,10 @@ otomiApi:
 
   apiServerIps: {{ $v.cluster.apiServerIps | toJson }}
   apiServerResolvedPort: {{ $v.cluster.apiServerPort }}
+  {{- if eq $v.cluster.linode.tier "enterprise" }}
+  apiCiliumEntities:
+    - kube-apiserver
+  {{- end }}
 
   # Private, CGNAT and link-local (cloud metadata) ranges
   blockedEgressCidrsV4:

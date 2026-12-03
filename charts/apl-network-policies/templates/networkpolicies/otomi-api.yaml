@@ -116,4 +116,26 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+{{- if .Values.otomiApi.apiCiliumEntities }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: otomi-api-allow-kube-apiserver
+  namespace: otomi
+  labels:
+    {{- include "apl-network-policies.labels" . | nindent 4 }}
+    app: otomi-api
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: otomi-api
+  egress:
+    - toEntities:
+        {{- toYaml .Values.otomiApi.apiCiliumEntities | nindent 8 }}
+      toPorts:
+        - ports:
+            - port: {{ .Values.otomiApi.apiServerResolvedPort | default 6443 | quote }}
+              protocol: TCP
 {{- end }}
+{{- end }}{{/* if .Values.netpols.otomiApi */}}
