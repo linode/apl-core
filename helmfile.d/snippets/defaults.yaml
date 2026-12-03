@@ -139,7 +139,7 @@ environments:
             useBackupPlugin: true
             _rawValues: {}
           dex:
-            enabled: false
+            enabled: true
             replicas: 2
             idp:
               clientID: otomi
@@ -323,7 +323,7 @@ environments:
                   memory: 2Gi
             _rawValues: {}
           keycloak:
-            enabled: true
+            enabled: false
             adminUsername: otomi-admin
             theme: otomi
             databaseMaxConnections: 28
@@ -1185,7 +1185,7 @@ environments:
           useORCS: true
           aiEnabled: false
           oidc:
-            authenticationLayer: keycloak
+            authenticationLayer: dex
         users: []
         versions:
-          specVersion: 77
+          specVersion: 78
