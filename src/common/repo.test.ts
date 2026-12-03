@@ -15,6 +15,11 @@ import {
   attachGitConfig,
 } from 'src/common/repo'
 import { set } from 'lodash'
+import { writeValuesToFile } from './values'
+
+jest.mock('../common/values', () => ({
+  writeValuesToFile: jest.fn(),
+}))
 
 jest.mock('../common/git-config', () => ({
   GIT_DEFAULT_CONFIG: jest.requireActual('../common/git-config').GIT_DEFAULT_CONFIG,
@@ -730,8 +735,11 @@ describe('AplCatalog', () => {
   })
 
   describe('saveResourceGroupToFiles', () => {
+    afterEach(() => {
+      jest.clearAllMocks()
+    })
+
     it('should save a single catalog to a file', async () => {
-      const writeValuesToFile = jest.fn()
       const valuesPublic = {
         catalogs: {
           default: {
@@ -757,7 +765,6 @@ describe('AplCatalog', () => {
     })
 
     it('should save multiple catalogs to separate files', async () => {
-      const writeValuesToFile = jest.fn()
       const valuesPublic = {
         catalogs: {
           default: {
@@ -796,8 +803,6 @@ describe('AplCatalog', () => {
     })
 
     it('should not write anything when there are no catalogs', async () => {
-      const writeValuesToFile = jest.fn()
-
       await saveResourceGroupToFiles(catalogFileMap, {}, {}, { writeValuesToFile })
 
       expect(writeValuesToFile).not.toHaveBeenCalled()
@@ -842,6 +847,10 @@ describe('loading dynamic cluster values', () => {
       }
     })
 
+    afterEach(() => {
+      jest.clearAllMocks()
+    })
+
     it('attaches the resolved endpoint and Git configuration to the loaded values', async () => {
       resolveApiServerEndpoint.mockResolvedValue({ ips: ['172.233.54.96'], port: 8443 })
       const values = await loadValues('/tmp/values', deps)
@@ -854,6 +863,7 @@ describe('loading dynamic cluster values', () => {
       expect(values.otomi.git).toEqual(mockGitConfig)
       expect(getGitCredentials).toHaveBeenCalledTimes(1)
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).toHaveBeenCalledTimes(1)
     })
 
     it('attaches only git config if resolution finds no endpoint', async () => {
@@ -864,6 +874,7 @@ describe('loading dynamic cluster values', () => {
       expect(values.otomi.git).toEqual(mockGitConfig)
       expect(getGitCredentials).toHaveBeenCalledTimes(1)
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
 
     it('attaches only git config if when resolution fails', async () => {
@@ -874,6 +885,7 @@ describe('loading dynamic cluster values', () => {
       expect(values.otomi.git).toEqual(mockGitConfig)
       expect(getGitCredentials).toHaveBeenCalledTimes(1)
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
 
     it('keeps cluster values if resolution finds no endpoint', async () => {
@@ -887,6 +899,7 @@ describe('loading dynamic cluster values', () => {
 
       expect(values.cluster).toEqual(mockCluster)
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
 
     it('keeps cluster values if when resolution fails', async () => {
@@ -900,6 +913,7 @@ describe('loading dynamic cluster values', () => {
 
       expect(values.cluster).toEqual(mockCluster)
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
 
     it('in test mode, preserves a loaded endpoint and defaults its missing port', async () => {
@@ -910,6 +924,7 @@ describe('loading dynamic cluster values', () => {
 
       expect(values.cluster).toEqual({ ...mockCluster, apiServerPort: 6443 })
       expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
+      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
 
     it('in test mode, preserves a loaded endpoint and its configured port', async () => {
@@ -921,6 +936,7 @@ describe('loading dynamic cluster values', () => {
 
       expect(values.cluster).toEqual(mockCluster)
       expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
+      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
   })
 
