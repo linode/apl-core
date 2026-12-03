@@ -2,9 +2,9 @@
 # For instance, instead of `--set _internal_defaults_do_not_set.foo=bar``, just set `--set foo=bar`.
 _internal_defaults_do_not_set:
   # Hub to pull from. Image will be `Hub/Image:Tag-Variant`
-  hub: registry.istio.io/release
+  hub: docker.io/istio
   # Tag to pull from. Image will be `Hub/Image:Tag-Variant`
-  tag: 1.30.8
+  tag: 1.30.9
   # Variant to pull. Options are "debug" or "distroless". Unset will use the default for the given version.
   variant: ""
 
@@ -21,6 +21,10 @@ _internal_defaults_do_not_set:
     # When enabled, default NetworkPolicy resources will be created
     networkPolicy:
       enabled: false
+
+  # The name of the root certificate ConfigMap, and the suffix of the ClusterTrustBundle name.
+  # Defaults to `global.trustBundleName` when that is set.
+  trustBundleName: ""
 
   # resourceName, if set, will override the naming of resources. If not set, will default to 'ztunnel'.
   # If you set this, you MUST also set `trustedZtunnelName` in the `istiod` chart.
