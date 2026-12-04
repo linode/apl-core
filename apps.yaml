@@ -59,7 +59,7 @@ appsInfo:
     integration: App Platform can use Dex as its authentication provider, configured through the platform OIDC settings.
   external-dns:
     title: External DNS
-    appVersion: 0.21.0
+    appVersion: 0.24.0
     repo: https://github.com/kubernetes-sigs/external-dns
     maintainers: Kubernetes SIGs
     relatedLinks:
