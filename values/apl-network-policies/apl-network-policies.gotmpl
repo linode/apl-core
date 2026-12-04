@@ -21,11 +21,12 @@ otomiApi:
   gitServerEnabled: {{ $a | get "git-server.enabled" }}
   dexEnabled: {{ $a.dex.enabled }}
 
-
-  # Real (post-DNAT) kube-apiserver port(s), in addition to 443. LKE uses 6443;
-  # override via _rawValues if your provider's control-plane backend differs.
-  apiServerPorts:
-    - 6443
+  apiServerIps: {{ $v.cluster.apiServerIps | toJson }}
+  apiServerResolvedPort: {{ $v.cluster.apiServerPort }}
+  {{- if eq $v.cluster.linode.tier "enterprise" }}
+  apiCiliumEntities:
+    - kube-apiserver
+  {{- end }}
 
   # Private, CGNAT and link-local (cloud metadata) ranges
   blockedEgressCidrsV4:

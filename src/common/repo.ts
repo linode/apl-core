@@ -1,3 +1,4 @@
+import { env } from './envalid'
 import { existsSync, rmSync } from 'fs'
 import { rm, writeFile } from 'fs/promises'
 import { globSync } from 'glob'
@@ -7,6 +8,8 @@ import path from 'path'
 import { getDirNames, loadYaml, objectToYaml } from './utils'
 import { writeValuesToFile } from './values'
 import { getGitCredentials, getOldGitCredentials, GIT_DEFAULT_CONFIG } from './git-config'
+import { ensureApiServerEndpoint, resolveApiServerEndpoint } from './k8s'
+import { terminal } from './debug'
 
 export async function getTeamNames(envDir: string): Promise<Array<string>> {
   const teamsDir = path.join(envDir, 'env', 'teams')
@@ -405,7 +408,7 @@ export async function saveValues(
   deps = { saveResourceGroupToFiles },
 ): Promise<void> {
   const fileMaps = getFileMaps(envDir).filter((map) => map.loadToSpec === true)
-  unset(valuesPublic, 'otomi.git') // Ensure these are never written back, also not during migrations
+  detachClusterValues(valuesPublic) // Ensure these are never written back, also not during migrations
   await Promise.all(
     fileMaps.map(async (fileMap) => {
       await deps.saveResourceGroupToFiles(fileMap, valuesPublic, valuesSecrets)
@@ -513,8 +516,7 @@ export function sortTeamConfigArraysByName(spec: Record<string, any>): Record<st
 }
 
 /**
- * Adds non-sensitive fields of the Git configuration which are stored in a Secret resource, but used
- * in templates as if they were part of the values.
+ * Adds non-sensitive fields of the Git configuration which are stored in a Secret resource.
  */
 export async function attachGitConfig(spec: Record<string, any>): Promise<Record<string, any>> {
   if (process.env.NODE_ENV === 'test') {
@@ -529,6 +531,32 @@ export async function attachGitConfig(spec: Record<string, any>): Promise<Record
       ...gitConfig,
     }
     set(spec, 'otomi.git', { repoUrl, username, branch, email })
+  }
+  return spec
+}
+
+/**
+ * Adds dynamic values read from a cluster.
+ */
+export async function attachClusterValues(spec: Record<string, any>): Promise<Record<string, any>> {
+  await attachGitConfig(spec)
+  const updatedApiServer = await ensureApiServerEndpoint(
+    spec,
+    { resolveApiServerEndpoint },
+    terminal('repo:attachClusterValues'),
+  )
+  if (updatedApiServer) {
+    await saveValues(env.ENV_DIR, { cluster: spec.cluster }, {})
+  }
+  return spec
+}
+
+/**
+ * Drops dynamic values that are read from the cluster, but should not be written back to the values repository.
+ */
+export function detachClusterValues(spec: Record<string, any>): Record<string, any> {
+  if (process.env.NODE_ENV !== 'test') {
+    unset(spec, 'otomi.git')
   }
   return spec
 }
@@ -566,7 +594,7 @@ export async function loadValues(envDir: string, deps = { loadToSpec }): Promise
   )
   sortTeamConfigArraysByName(spec)
   sortUserArraysByName(spec)
-  await attachGitConfig(spec)
+  await attachClusterValues(spec)
   return spec
 }
 
