@@ -70,7 +70,7 @@ httpRoute:
     {{- $httpRoute.parentRefs | toYaml | nindent 4 }}
   hostnames:
     - {{ $v._derived.dexDomain }}
-  # Dex has no web.headers option, so security response headers are set on the route.
+  # Dex's web.headers is not applied to /static, so security response headers are set on the route.
   # Safe on both the login HTML and Dex's JSON/redirect endpoints; Cache-Control is left
   # untouched so JWKS/discovery/static assets stay cacheable.
   rules:
@@ -125,9 +125,9 @@ securityContext:
       - ALL
   readOnlyRootFilesystem: true
 
-# Overlays custom login page onto the image's stock /srv/dex/web, no custom image needed.
-# CSS mounts under static/ (not themes/<name>/) so it's page-scoped via password.html's own
-# <link>, instead of frontend.theme, which would apply it to every Dex screen, not just this one.
+# Overlays the custom login pages and the home page onto the image's stock /srv/dex/web, no custom image needed.
+# CSS mounts under static/ (not themes/<name>/) so it's page-scoped via the <link> in login.html and
+# password.html, instead of frontend.theme, which would apply it to every Dex screen, not just these two.
 volumes:
   - name: tmp
     emptyDir: {}
@@ -136,6 +136,7 @@ volumes:
       name: dex-web-overlay
       # Listing every key makes the kubelet wait until the ConfigMap has them all. Without it, a pod
       # that starts before dex-artifacts syncs a new key gets a directory at that subPath and never recovers.
+      # Every key mounted below must be listed here too, or its subPath becomes an empty directory for good.
       items:
         - key: password.html
           path: password.html

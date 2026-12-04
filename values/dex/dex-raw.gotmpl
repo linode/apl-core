@@ -44,7 +44,7 @@ resources:
             - operation:
                 notPorts: ["5557"]
 
-  {{- /* Overlay: replaces stock password.html/login.html/home.html and adds the apl CSS/favicon, layered onto the image's /srv/dex/web via subPath mounts. */}}
+  {{- /* Overlay: replaces stock password.html/login.html/home.html and adds the apl CSS, scripts, logo and favicon, layered onto the image's /srv/dex/web via subPath mounts. */}}
   - apiVersion: v1
     kind: ConfigMap
     metadata:
