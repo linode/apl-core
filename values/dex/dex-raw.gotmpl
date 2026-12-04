@@ -44,7 +44,7 @@ resources:
             - operation:
                 notPorts: ["5557"]
 
-  {{- /* Overlay: replaces stock password.html/login.html and adds the apl CSS/favicon, layered onto the image's /srv/dex/web via subPath mounts. */}}
+  {{- /* Overlay: replaces stock password.html/login.html/home.html and adds the apl CSS, scripts, logo and favicon, layered onto the image's /srv/dex/web via subPath mounts. */}}
   - apiVersion: v1
     kind: ConfigMap
     metadata:
@@ -59,6 +59,10 @@ resources:
         {{- readFile "web-overlay/styles.css" | nindent 8 }}
       apl.js: |
         {{- readFile "web-overlay/apl.js" | nindent 8 }}
+      home.html: |
+        {{- readFile "web-overlay/home.html" | nindent 8 }}
+      apl-home.js: |
+        {{- readFile "web-overlay/apl-home.js" | nindent 8 }}
     binaryData:
       favicon.png: {{ readFile "web-overlay/favicon.png" | b64enc }}
       apl-logo.svg: {{ readFile "web-overlay/apl-logo.svg" | b64enc }}
