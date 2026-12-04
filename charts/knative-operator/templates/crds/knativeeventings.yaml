@@ -2022,14 +2022,6 @@ spec:
                     required:
                     - enabled
                     type: object
-                  rabbitmq:
-                    description: RabbitmqSourceConfiguration specifies whether to enable the rabbitmq source.
-                    properties:
-                      enabled:
-                        type: boolean
-                    required:
-                    - enabled
-                    type: object
                   redis:
                     description: RedisSourceConfiguration specifies whether to enable the redis source.
                     properties:
@@ -2043,7 +2035,6 @@ spec:
                 - github
                 - gitlab
                 - kafka
-                - rabbitmq
                 - redis
                 type: object
               version:

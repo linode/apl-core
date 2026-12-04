@@ -103,10 +103,6 @@ dependencies:
   - name: prometheus-msteams
     version: 1.3.6
     repository: https://prometheus-msteams.github.io/prometheus-msteams/
-  - name: rabbitmq-cluster-operator
-    alias: rabbitmq
-    version: 4.4.34
-    repository: https://charts.bitnami.com/bitnami
   - name: sealed-secrets
     version: 2.22.0
     repository: https://bitnami.github.io/sealed-secrets
