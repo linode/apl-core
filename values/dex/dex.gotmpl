@@ -151,6 +151,12 @@ volumeMounts:
     mountPath: /srv/dex/web/static/apl.js
     subPath: apl.js
   - name: web-overlay
+    mountPath: /srv/dex/web/templates/home.html
+    subPath: home.html
+  - name: web-overlay
+    mountPath: /srv/dex/web/static/apl-home.js
+    subPath: apl-home.js
+  - name: web-overlay
     mountPath: /srv/dex/web/static/apl-logo.svg
     subPath: apl-logo.svg
   - name: web-overlay
