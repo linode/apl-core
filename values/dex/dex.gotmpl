@@ -134,6 +134,25 @@ volumes:
   - name: web-overlay
     configMap:
       name: dex-web-overlay
+      # Listing every key makes the kubelet wait until the ConfigMap has them all. Without it, a pod
+      # that starts before dex-artifacts syncs a new key gets a directory at that subPath and never recovers.
+      items:
+        - key: password.html
+          path: password.html
+        - key: login.html
+          path: login.html
+        - key: home.html
+          path: home.html
+        - key: styles.css
+          path: styles.css
+        - key: apl.js
+          path: apl.js
+        - key: apl-home.js
+          path: apl-home.js
+        - key: apl-logo.svg
+          path: apl-logo.svg
+        - key: favicon.png
+          path: favicon.png
 
 volumeMounts:
   - name: tmp
