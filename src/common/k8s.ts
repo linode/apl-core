@@ -120,7 +120,7 @@ export const resolveApiServerEndpoint = async (
     }
   }
   if (!ips.size || !port) return undefined
-  return { ips: [...ips], port }
+  return { ips: [...ips].sort(), port }
 }
 
 export const ensureApiServerEndpoint = async (
