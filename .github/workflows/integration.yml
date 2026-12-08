@@ -431,11 +431,11 @@ jobs:
           helm repo add wiz-sec https://charts.wiz.io/
           helm repo update
           install_wiz() {
-            kubectl create namespace wiz --dry-run=client -o yaml | kubectl apply -f -
+            kubectl create namespace wiz --dry-run=client -o yaml | kubectl apply -f - || return 1
             kubectl -n wiz create secret generic wiz-api-token \
               --from-literal clientId="$WIZ_CLIENT_ID" \
               --from-literal clientToken="$WIZ_CLIENT_TOKEN" \
-              --dry-run=client -o yaml | kubectl apply -f -
+              --dry-run=client -o yaml | kubectl apply -f - || return 1
 
             helm upgrade --install wiz-integration wiz-sec/wiz-kubernetes-integration \
               --namespace wiz \
