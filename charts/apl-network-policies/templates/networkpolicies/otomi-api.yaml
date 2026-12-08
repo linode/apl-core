@@ -64,11 +64,22 @@ spec:
           port: 53
         - protocol: UDP
           port: 53
-    {{- /* Namespace-only: pod labels/ports change across Istio versions/revisions. */}}
+    {{- /* Istio gateway public endpoints (Dex, Keycloak etc) */}}
+    {{- with .Values.ingressGatewaySelectors }}
+    - to:
+        {{- . | toYaml | nindent 8 }}
+      ports:
+        - port: 443
+          protocol: TCP
+    {{- end }}
+    {{- /* Istio mTLS */}}
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: istio-system
+          podSelector:
+            matchLabels:
+              app: istiod
       ports:
         - protocol: TCP
           port: 15012
