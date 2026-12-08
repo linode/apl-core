@@ -51,6 +51,6 @@ A first attempt used a Kyverno policy (#3893, PR #3894). It was closed after rev
 - A change to `dex-config` made while Reloader is not running is not applied when Reloader starts again. Dex keeps the old configuration until it is restarted by hand or `dex-config` changes again.
 - Reloader's first start on a cluster does not restart Dex. An upgrade causes one Dex rollout, from removing the checksum annotation.
 - Deleting and re-creating `dex-config` restarts Dex.
-- A change to the `dex-web-overlay` ConfigMap (the login page) still does not reach running Dex pods until something else restarts them. It is mounted by `subPath`, which Kubernetes never refreshes in a running pod.
+- A change to the `dex-web-overlay` ConfigMap (the login and home pages) still does not reach running Dex pods until something else restarts them. It is mounted by `subPath`, which Kubernetes never refreshes in a running pod.
 - Reloader's egress is not restricted, although it can read every Secret in the cluster. Dex's egress is not restricted either: the allowlist described in [ADR-2026-11-06](2026-11-06-dex-security-hardening.md) §3 is not present in the code.
 - On a cluster with Dex disabled, Reloader has no watched namespace, but it still reads every Secret in the cluster.
