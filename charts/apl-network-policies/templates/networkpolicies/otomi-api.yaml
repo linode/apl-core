@@ -59,11 +59,21 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
     {{- /* Namespace-only: pod labels/ports change across Istio versions/revisions. */}}
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: istio-system
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
     {{- if .Values.otomiApi.giteaEnabled }}
     - to:
         - namespaceSelector:
