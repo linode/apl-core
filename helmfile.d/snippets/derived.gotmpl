@@ -69,6 +69,7 @@
   {{- $oidcClientID = $a.dex.idp.clientID }}
   {{- $oidcGrafanaClientID = $a.dex.idp.grafanaClientID }}
   {{- $_ := set $oidcGrafanaClients $oidcGrafanaClientID (printf "grafana.%s" $domainSuffix) }}
+  {{- $reloaderWatchedNamespaces = append $reloaderWatchedNamespaces "grafana" }}
   {{- range $teamId, $team := omit $v.teamConfig "admin" }}
     {{- if $team.settings.managedMonitoring.grafana }}
       {{- $_ := set $oidcGrafanaClients (printf "%s-%s" $oidcGrafanaClientID $teamId) (printf "grafana-%s.%s" $teamId $domainSuffix) }}
