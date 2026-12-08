@@ -130,7 +130,7 @@ spec:
               app.kubernetes.io/name: harbor
       ports:
         - protocol: TCP
-          port: 80
+          port: 8080
     {{- end }}
     {{- /* SSRF: blocks user-supplied repo URLs from reaching internal/cloud-metadata addresses. */}}
     - to:
