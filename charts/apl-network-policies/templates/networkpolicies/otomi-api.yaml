@@ -125,6 +125,8 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+        - protocol: TCP
+          port: 22
 {{- if .Values.otomiApi.apiCiliumEntities }}
 ---
 apiVersion: cilium.io/v2
