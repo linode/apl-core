@@ -71,9 +71,7 @@ spec:
               kubernetes.io/metadata.name: istio-system
       ports:
         - protocol: TCP
-          port: 53
-        - protocol: UDP
-          port: 53
+          port: 15012
     {{- if .Values.otomiApi.giteaEnabled }}
     - to:
         - namespaceSelector:
