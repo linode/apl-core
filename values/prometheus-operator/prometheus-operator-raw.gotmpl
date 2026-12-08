@@ -48,13 +48,18 @@ resources:
         template:
           type: Opaque
           data:
-            client_id: {{ $v._derived.oidcClientID }}
+            client_id: {{ $v._derived.oidcGrafanaClientID }}
             client_secret: "{{ `{{ .clientSecret }}` }}"
       data:
         - secretKey: clientSecret
           remoteRef:
+            {{- if hasKey $v._derived.oidcGrafanaClients $v._derived.oidcGrafanaClientID }}
+            key: dex-client-{{ $v._derived.oidcGrafanaClientID }}
+            property: clientSecret
+            {{- else }}
             key: {{ $v._derived.oidcClientSecretKey }}
             property: {{ $v._derived.oidcClientSecretProperty }}
+            {{- end }}
   - apiVersion: external-secrets.io/v1
     kind: ExternalSecret
     metadata:

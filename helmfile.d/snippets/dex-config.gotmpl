@@ -102,3 +102,13 @@ staticClients:
       - authorization_code
       - refresh_token
       - password
+{{- range $clientID, $host := $v._derived.oidcGrafanaClients }}
+  - id: {{ $clientID }}
+    name: Grafana
+    secret: '{{ printf "{{ index . %q }}" $clientID }}'
+    redirectURIs:
+      - https://{{ $host }}/login/generic_oauth
+    grantTypes:
+      - authorization_code
+      - refresh_token
+{{- end }}

@@ -143,6 +143,7 @@ environments:
             replicas: 2
             idp:
               clientID: otomi
+              grafanaClientID: grafana
             networkPolicies:
               enabled: true
             resources:
