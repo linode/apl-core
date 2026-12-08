@@ -119,6 +119,19 @@ spec:
         - protocol: TCP
           port: 5557
     {{- end }}
+    {{- /* Utility endpoint for removing Harbor users */}}
+    {{- if .Values.otomiApi.harborEnabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: harbor
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: harbor
+      ports:
+        - protocol: TCP
+          port: 80
+    {{- end }}
     {{- /* SSRF: blocks user-supplied repo URLs from reaching internal/cloud-metadata addresses. */}}
     - to:
         - ipBlock:

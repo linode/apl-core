@@ -20,6 +20,7 @@ otomiApi:
   giteaEnabled: {{ $a.gitea.enabled }}
   gitServerEnabled: {{ $a | get "git-server.enabled" }}
   dexEnabled: {{ $a.dex.enabled }}
+  harborEnabled: {{ $a.harbor.enabled }}
 
   apiServerIps: {{ $v.cluster.apiServerIps | toJson }}
   apiServerResolvedPort: {{ $v.cluster.apiServerPort }}
