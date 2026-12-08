@@ -91,8 +91,8 @@ resources:
       data:
         - secretKey: oidc.clientSecret
           remoteRef:
-            key: {{ $v._derived.oidcClientSecretKey }}
-            property: {{ $v._derived.oidcClientSecretProperty }}
+            key: {{ $v._derived.oidcAppClients.argocd.secretKey }}
+            property: {{ $v._derived.oidcAppClients.argocd.secretProperty }}
   - apiVersion: v1
     kind: Secret
     metadata:

@@ -143,7 +143,11 @@ environments:
             replicas: 2
             idp:
               clientID: otomi
-              grafanaClientID: grafana
+              appClientIDs:
+                argocd: argocd
+                gitea: gitea
+                grafana: grafana
+                harbor: harbor
             networkPolicies:
               enabled: true
             resources:

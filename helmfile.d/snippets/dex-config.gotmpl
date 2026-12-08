@@ -13,9 +13,6 @@
   {{- if $coreApp | get "ownHost" false }}
     {{- $host := printf "%s.%s" $coreApp.name $domainSuffix }}
     {{- $redirectUrls = append $redirectUrls (printf "https://%s/oauth2/callback" $host) }}
-    {{- with $coreApp | get "oidcCallbackPath" "" }}
-    {{- $redirectUrls = append $redirectUrls (printf "https://%s%s" $host .) }}
-    {{- end }}
   {{- end }}
 {{- end }}
 {{- range $teamApp := $v.teamApps }}
@@ -23,9 +20,6 @@
     {{- range $teamId := $teamIds }}
       {{- $host := printf "%s-%s.%s" $teamApp.name $teamId $domainSuffix }}
       {{- $redirectUrls = append $redirectUrls (printf "https://%s/oauth2/callback" $host) }}
-      {{- with $teamApp | get "oidcCallbackPath" "" }}
-      {{- $redirectUrls = append $redirectUrls (printf "https://%s%s" $host .) }}
-      {{- end }}
     {{- end }}
   {{- end }}
 {{- end }}
@@ -102,12 +96,12 @@ staticClients:
       - authorization_code
       - refresh_token
       - password
-{{- range $clientID, $host := $v._derived.oidcGrafanaClients }}
+{{- range $clientID, $redirectURI := $v._derived.oidcClients }}
   - id: {{ $clientID }}
-    name: Grafana
+    name: {{ $clientID }}
     secret: '{{ printf "{{ index . %q }}" $clientID }}'
     redirectURIs:
-      - https://{{ $host }}/login/generic_oauth
+      - {{ $redirectURI }}
     grantTypes:
       - authorization_code
       - refresh_token

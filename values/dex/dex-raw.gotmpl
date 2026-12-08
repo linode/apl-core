@@ -99,7 +99,7 @@ resources:
           remoteRef:
             key: dex-platform-admin
             property: passwordHash
-        {{- range $clientID, $_ := $v._derived.oidcGrafanaClients }}
+        {{- range $clientID, $_ := $v._derived.oidcClients }}
         - secretKey: {{ $clientID }}
           remoteRef:
             key: dex-client-{{ $clientID }}

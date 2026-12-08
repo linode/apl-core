@@ -29,7 +29,7 @@ resources:
             harborPassword: "{{ `{{ .harborAdminPassword }}` }}"
             harborUser: admin
             oidcEndpoint: {{ $v._derived.oidcBaseUrl }}
-            oidcClientId: {{ $v._derived.oidcClientID }}
+            oidcClientId: {{ $v._derived.oidcAppClients.harbor.id }}
             oidcClientSecret: "{{ `{{ .oidcClientSecret }}` }}"
       data:
         - secretKey: harborAdminPassword
@@ -38,8 +38,8 @@ resources:
             property: adminPassword
         - secretKey: oidcClientSecret
           remoteRef:
-            key: {{ $v._derived.oidcClientSecretKey }}
-            property: {{ $v._derived.oidcClientSecretProperty }}
+            key: {{ $v._derived.oidcAppClients.harbor.secretKey }}
+            property: {{ $v._derived.oidcAppClients.harbor.secretProperty }}
   - apiVersion: v1
     kind: ConfigMap
     metadata:
