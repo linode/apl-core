@@ -13,6 +13,9 @@
   {{- if $coreApp | get "ownHost" false }}
     {{- $host := printf "%s.%s" $coreApp.name $domainSuffix }}
     {{- $redirectUrls = append $redirectUrls (printf "https://%s/oauth2/callback" $host) }}
+    {{- with $coreApp | get "oidcCallbackPath" "" }}
+    {{- $redirectUrls = append $redirectUrls (printf "https://%s%s" $host .) }}
+    {{- end }}
   {{- end }}
 {{- end }}
 {{- range $teamApp := $v.teamApps }}
@@ -20,6 +23,9 @@
     {{- range $teamId := $teamIds }}
       {{- $host := printf "%s-%s.%s" $teamApp.name $teamId $domainSuffix }}
       {{- $redirectUrls = append $redirectUrls (printf "https://%s/oauth2/callback" $host) }}
+      {{- with $teamApp | get "oidcCallbackPath" "" }}
+      {{- $redirectUrls = append $redirectUrls (printf "https://%s%s" $host .) }}
+      {{- end }}
     {{- end }}
   {{- end }}
 {{- end }}
@@ -60,7 +66,7 @@ oauth2:
   passwordConnector: local
 {{- /* Same lifetimes as the Keycloak realm: 1m token, 30m idle, 24h max. */}}
 expiry:
-  idTokens: 1m
+  idTokens: 30m
   refreshTokens:
     validIfNotUsedFor: 30m
     absoluteLifetime: 24h
@@ -96,12 +102,12 @@ staticClients:
       - authorization_code
       - refresh_token
       - password
-{{- range $clientID, $redirectURI := $v._derived.oidcClients }}
+{{- range $clientID, $host := $v._derived.oidcGrafanaClients }}
   - id: {{ $clientID }}
-    name: {{ $clientID }}
+    name: Grafana
     secret: '{{ printf "{{ index . %q }}" $clientID }}'
     redirectURIs:
-      - {{ $redirectURI }}
+      - https://{{ $host }}/login/generic_oauth
     grantTypes:
       - authorization_code
       - refresh_token

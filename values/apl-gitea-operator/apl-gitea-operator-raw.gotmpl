@@ -36,7 +36,7 @@ resources:
           type: Opaque
           data:
             giteaPassword: "{{ `{{ .giteaPassword }}` }}"
-            oidcClientId: {{ $v._derived.oidcAppClients.gitea.id }}
+            oidcClientId: {{ $v._derived.oidcClientID }}
             oidcClientSecret: "{{ `{{ .oidcClientSecret }}` }}"
             oidcEndpoint: {{ $v._derived.oidcBaseUrl }}
       data:
@@ -46,5 +46,5 @@ resources:
             property: adminPassword
         - secretKey: oidcClientSecret
           remoteRef:
-            key: {{ $v._derived.oidcAppClients.gitea.secretKey }}
-            property: {{ $v._derived.oidcAppClients.gitea.secretProperty }}
+            key: {{ $v._derived.oidcClientSecretKey }}
+            property: {{ $v._derived.oidcClientSecretProperty }}

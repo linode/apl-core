@@ -211,7 +211,7 @@ configs:
     oidc.config: |
       name: Otomi
       issuer: {{ $v._derived.oidcBaseUrl }}
-      clientID: {{ $v._derived.oidcAppClients.argocd.id }}
+      clientID: {{ $v._derived.oidcClientID }}
       clientSecret: '$oidc.clientSecret'
       requestedScopes:
         {{- range $v._derived.oidcScopes }}
