@@ -51,6 +51,7 @@
 {{- $logoutToConsole := printf "%s?post_logout_redirect_uri=https://console.%s&client_id=%s" $oidcLogoutUrl $domainSuffix $oidcClientID }}
 {{- $logoutToOauth2Start := printf "%s?post_logout_redirect_uri=https://console.%s/oauth2/start&client_id=%s" $oidcLogoutUrl $domainSuffix $oidcClientID }}
 {{- $oidcBackchannelLogoutUrl := "" }}
+{{- $oidcGrafanaClientID := "grafana" }}
 {{- $oidcGrafanaClients := dict }}
 {{- if eq ($v.otomi | get "oidc.authenticationLayer" "keycloak") "dex" }}
   {{- $dexBaseUrl := printf "https://%s" $dexDomain }}
@@ -67,14 +68,13 @@
   {{- $oidcLogoutUrl = printf "%s/logout" $dexBaseUrl }}
   {{- $oidcClientID = $a.dex.idp.clientID }}
   {{- if $a.grafana.enabled }}
-    {{- $_ := set $oidcGrafanaClients $a.dex.idp.grafanaClientID (printf "grafana.%s" $domainSuffix) }}
+    {{- $_ := set $oidcGrafanaClients $oidcGrafanaClientID (printf "grafana.%s" $domainSuffix) }}
   {{- end }}
   {{- range $teamId, $team := omit $v.teamConfig "admin" }}
     {{- if $team.settings.managedMonitoring.grafana }}
-      {{- $_ := set $oidcGrafanaClients (printf "%s-%s" $a.dex.idp.grafanaClientID $teamId) (printf "grafana-%s.%s" $teamId $domainSuffix) }}
+      {{- $_ := set $oidcGrafanaClients (printf "%s-%s" $oidcGrafanaClientID $teamId) (printf "grafana-%s.%s" $teamId $domainSuffix) }}
     {{- end }}
   {{- end }}
-  {{- $reloaderWatchedNamespaces = append $reloaderWatchedNamespaces "grafana" }}
   {{- /* Dex only issues refresh tokens for offline_access; Keycloak issued them always. */}}
   {{- $oidcScopes = list "openid" "email" "profile" "groups" "offline_access" }}
   {{- $oidcClientSecretKey = "dex" }}
@@ -265,6 +265,7 @@ environments:
           oidcLogoutUrl: {{ $oidcLogoutUrl }}
           oidcBackchannelLogoutUrl: {{ $oidcBackchannelLogoutUrl }}
           oidcClientID: {{ $oidcClientID }}
+          oidcGrafanaClientID: {{ $oidcGrafanaClientID }}
           oidcGrafanaClients: {{ $oidcGrafanaClients | toJson }}
           oidcClientSecretKey: {{ $oidcClientSecretKey }}
           oidcClientSecretProperty: {{ $oidcClientSecretProperty }}

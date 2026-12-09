@@ -3,7 +3,7 @@
 {{- $a := $v.apps | get "alertmanager" }}
 {{- $k := $v.apps.keycloak }}
 {{- $obj := $v.obj.provider }}
-{{- $grafanaClientID := $v.apps.dex.idp.grafanaClientID }}
+{{- $grafanaClientID := $v._derived.oidcGrafanaClientID }}
 {{- $ownGrafanaClient := hasKey $v._derived.oidcGrafanaClients $grafanaClientID }}
 {{- if not $ownGrafanaClient }}
   {{- $grafanaClientID = $v._derived.oidcClientID }}

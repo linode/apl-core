@@ -64,9 +64,9 @@ telemetry:
 oauth2:
   skipApprovalScreen: true
   passwordConnector: local
-{{- /* Same lifetimes as the Keycloak realm: 1m token, 30m idle, 24h max. */}}
+{{- /* idTokens stays below validIfNotUsedFor, so clients refresh before Dex expires their refresh token. */}}
 expiry:
-  idTokens: 30m
+  idTokens: 25m
   refreshTokens:
     validIfNotUsedFor: 30m
     absoluteLifetime: 24h
