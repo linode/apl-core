@@ -144,7 +144,6 @@ environments:
             idp:
               clientID: otomi
               appClientIDs:
-                argocd: argocd
                 gitea: gitea
                 grafana: grafana
                 harbor: harbor

@@ -82,8 +82,8 @@
 {{- range $app := $core.adminApps }}
   {{- with $app | get "oidcCallbackPath" "" }}
     {{- $client := dict "id" $oidcClientID "secretKey" $oidcClientSecretKey "secretProperty" $oidcClientSecretProperty }}
-    {{- if and $isDex (index $a $app.name | get "enabled" true) }}
-      {{- $id := required (printf "apps.dex.idp.appClientIDs.%s" $app.name) (index $a.dex.idp.appClientIDs $app.name) }}
+    {{- if and $isDex (hasKey $a.dex.idp.appClientIDs $app.name) (index $a $app.name).enabled }}
+      {{- $id := index $a.dex.idp.appClientIDs $app.name }}
       {{- $_ := set $oidcClients $id (printf "https://%s.%s%s" $app.name $domainSuffix .) }}
       {{- $client = dict "id" $id "secretKey" (printf "dex-client-%s" $id) "secretProperty" "clientSecret" }}
     {{- end }}
