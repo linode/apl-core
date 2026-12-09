@@ -68,8 +68,8 @@ config:
     cookie_domains = {{ $cookieDomains | toJson }}
     # lax is enough for the redirect-based OIDC login and blocks cross-site delivery
     cookie_samesite = "lax"
-    # same as the IdP access/ID token lifetime (1m)
-    cookie_refresh = "1m"
+    # below the Dex ID token lifetime (30m): per-host sessions share one refresh token, so refresh rarely
+    cookie_refresh = "25m"
     # same as the IdP session idle timeout (30m)
     cookie_expire = "30m"
     set_authorization_header = true
