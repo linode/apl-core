@@ -64,7 +64,7 @@ telemetry:
 oauth2:
   skipApprovalScreen: true
   passwordConnector: local
-{{- /* idTokens stays below validIfNotUsedFor, so clients refresh before Dex expires their refresh token. */}}
+{{- /* idTokens must outlive oauth2-proxy's cookie_refresh: it forwards the stored token between refreshes. */}}
 expiry:
   idTokens: 25m
   refreshTokens:
