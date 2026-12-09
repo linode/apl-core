@@ -52,7 +52,8 @@ config:
     ssl_insecure_skip_verify = {{ $v._derived.untrustedCA }}
     provider = {{ ternary "oidc" "keycloak-oidc" (eq $issuer "dex") | quote }}
     whitelist_domains = {{ $domains | toJson }}
-    scope = {{ join " " $v._derived.oidcScopes | quote }}
+    # No offline_access: Dex keeps one refresh token per user per client, so per-host sessions would delete each other's.
+    scope = {{ join " " (without $v._derived.oidcScopes "offline_access") | quote }}
     oidc_issuer_url = {{ $v._derived.oidcBaseUrl | quote }}
     code_challenge_method = "S256"
     insecure_oidc_allow_unverified_email = true
@@ -68,10 +69,19 @@ config:
     cookie_domains = {{ $cookieDomains | toJson }}
     # lax is enough for the redirect-based OIDC login and blocks cross-site delivery
     cookie_samesite = "lax"
+    {{- if eq $issuer "dex" }}
+    # No refresh token to use; a refresh period would only lock and re-validate the session on every request.
+    cookie_refresh = "0"
+    # just below the Dex ID token lifetime (15m), so an expired token is never forwarded
+    cookie_expire = "14m"
+    # not the default name, so sessions holding the old 1m tokens are dropped on upgrade
+    cookie_name = "_oauth2_proxy_dex"
+    {{- else }}
     # same as the IdP access/ID token lifetime (1m)
     cookie_refresh = "1m"
     # same as the IdP session idle timeout (30m)
     cookie_expire = "30m"
+    {{- end }}
     set_authorization_header = true
     pass_authorization_header = true
     skip_auth_routes = "/manifest.json"

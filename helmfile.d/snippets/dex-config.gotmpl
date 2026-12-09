@@ -64,9 +64,9 @@ telemetry:
 oauth2:
   skipApprovalScreen: true
   passwordConnector: local
-{{- /* Same lifetimes as the Keycloak realm: 1m token, 30m idle, 24h max. */}}
+{{- /* idTokens must stay below sessions.validIfNotUsedFor: oauth2-proxy gets a new token by a silent login, which needs a live Dex session. */}}
 expiry:
-  idTokens: 1m
+  idTokens: 15m
   refreshTokens:
     validIfNotUsedFor: 30m
     absoluteLifetime: 24h
@@ -102,3 +102,13 @@ staticClients:
       - authorization_code
       - refresh_token
       - password
+{{- range $clientID, $host := $v._derived.oidcGrafanaClients }}
+  - id: {{ $clientID }}
+    name: Grafana
+    secret: '{{ printf "{{ index . %q }}" $clientID }}'
+    redirectURIs:
+      - https://{{ $host }}/login/generic_oauth
+    grantTypes:
+      - authorization_code
+      - refresh_token
+{{- end }}
