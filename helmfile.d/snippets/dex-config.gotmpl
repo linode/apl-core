@@ -103,9 +103,10 @@ staticClients:
       - refresh_token
       - password
 {{- range $clientID, $host := $v._derived.oidcGrafanaClients }}
+{{- $esoLookupKey := printf "{{ index . %q }}" $clientID }}
   - id: {{ $clientID }}
     name: Grafana
-    secret: '{{ printf "{{ index . %q }}" $clientID }}'
+    secret: '{{ $esoLookupKey }}'
     redirectURIs:
       - https://{{ $host }}/login/generic_oauth
     grantTypes:

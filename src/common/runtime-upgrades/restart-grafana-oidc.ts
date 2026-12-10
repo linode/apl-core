@@ -47,7 +47,9 @@ export async function restartGrafanaOnOwnDexClient(
       await deps.sleep(deps.intervalMs)
     }
     if (!clientID || !clientIDs.includes(clientID)) {
-      d.warn(`Secret ${secretName} does not hold a Grafana Dex client yet, not restarting ${name}`)
+      d.warn(
+        `Secret ${secretName} does not hold a Grafana Dex client yet. Restart manually: kubectl -n grafana rollout restart deployment ${name}`,
+      )
       return
     }
 
