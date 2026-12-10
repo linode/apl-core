@@ -99,6 +99,12 @@ resources:
           remoteRef:
             key: dex-platform-admin
             property: passwordHash
+        {{- range $clientID, $_ := $v._derived.oidcGrafanaClients }}
+        - secretKey: {{ $clientID }}
+          remoteRef:
+            key: dex-client-{{ $clientID }}
+            property: clientSecret
+        {{- end }}
         {{- if $v.otomi.hasExternalIDP }}
         - secretKey: externalIdpClientID
           remoteRef:
