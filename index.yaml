@@ -2,6 +2,28 @@ apiVersion: v1
 entries:
   apl:
   - apiVersion: v2
+    appVersion: v6.6.0-rc.3
+    created: "2026-12-10T12:34:09.152546013Z"
+    description: A Helm chart for installing APL in Kubernetes
+    digest: ce8eaeed23ca05a34a91d25a3e0521479921f8118840d4b17d2a343cffd6ad82
+    home: https://techdocs.akamai.com/app-platform/docs/welcome
+    keywords:
+    - linode
+    - lke
+    - multi-tenancy
+    - continuous-delivery
+    - continuous-integration
+    - continuous-integration
+    - observability
+    - security
+    name: apl
+    sources:
+    - https://github.com/linode/apl-core
+    type: application
+    urls:
+    - https://github.com/linode/apl-core/releases/download/apl-v6.6.0-rc.3/apl-v6.6.0-rc.3.tgz
+    version: v6.6.0-rc.3
+  - apiVersion: v2
     appVersion: v6.6.0-rc.2
     created: "2026-12-04T14:13:02.812248016Z"
     description: A Helm chart for installing APL in Kubernetes
@@ -4968,4 +4990,4 @@ entries:
     urls:
     - https://github.com/linode/apl-core/releases/download/otomi-0.5.1/otomi-0.5.1.tgz
     version: 0.5.1
-generated: "2026-12-04T14:13:02.812809221Z"
+generated: "2026-12-10T12:34:09.152934569Z"
