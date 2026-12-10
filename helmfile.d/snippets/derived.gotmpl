@@ -71,7 +71,7 @@
     {{- $_ := set $oidcGrafanaClients $oidcGrafanaClientID (printf "grafana.%s" $domainSuffix) }}
   {{- end }}
   {{- range $teamId, $team := omit $v.teamConfig "admin" }}
-    {{- if $team.settings.managedMonitoring.grafana }}
+    {{- if $team.settings | get "managedMonitoring.grafana" false }}
       {{- $_ := set $oidcGrafanaClients (printf "%s-%s" $oidcGrafanaClientID $teamId) (printf "grafana-%s.%s" $teamId $domainSuffix) }}
     {{- end }}
   {{- end }}
