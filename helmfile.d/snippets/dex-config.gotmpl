@@ -64,9 +64,9 @@ telemetry:
 oauth2:
   skipApprovalScreen: true
   passwordConnector: local
-{{- /* Same lifetimes as the Keycloak realm: 1m token, 30m idle, 24h max. */}}
+{{- /* idTokens must outlive oauth2-proxy's cookie_refresh: it forwards the stored token between refreshes. */}}
 expiry:
-  idTokens: 1m
+  idTokens: 25m
   refreshTokens:
     validIfNotUsedFor: 30m
     absoluteLifetime: 24h
@@ -102,3 +102,14 @@ staticClients:
       - authorization_code
       - refresh_token
       - password
+{{- range $clientID, $host := $v._derived.oidcGrafanaClients }}
+{{- $esoLookupKey := printf "{{ index . %q }}" $clientID }}
+  - id: {{ $clientID }}
+    name: Grafana
+    secret: '{{ $esoLookupKey }}'
+    redirectURIs:
+      - https://{{ $host }}/login/generic_oauth
+    grantTypes:
+      - authorization_code
+      - refresh_token
+{{- end }}
