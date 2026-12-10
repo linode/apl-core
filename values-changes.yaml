@@ -69,3 +69,6 @@ changes:
   - version: 78
     mutations:
       - apps.dex.enabled: true
+  - version: 79
+    deletions:
+      - apps.rabbitmq

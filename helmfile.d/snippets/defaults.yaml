@@ -1170,4 +1170,4 @@ environments:
             authenticationLayer: dex
         users: []
         versions:
-          specVersion: 78
+          specVersion: 79

@@ -5,7 +5,8 @@ import { removeTtyRoleBindings } from './remove-tty-rolebindings'
 import { detectAndRestartOutdatedIstioSidecars } from './restart-istio-sidecars'
 import { restartGrafanaOnOwnDexClient } from './restart-grafana-oidc'
 import { stripOversizedLastAppliedAnnotations } from './strip-oversized-annotations'
-import { ApiException } from '@kubernetes/client-node'
+import { ApiException, PatchStrategy, setHeaderOptions } from '@kubernetes/client-node'
+import { ARGOCD_APP_PARAMS } from '../constants'
 
 export interface RuntimeUpgradeContext {
   debug: OtomiDebugger
@@ -83,6 +84,24 @@ export const runtimeUpgrades: RuntimeUpgrades = [
       await restartGrafanaOnOwnDexClient(k8s.app(), k8s.core()).catch((e) =>
         debug.warn('Failed to restart Grafana for its Dex client:', e),
       )
+    },
+  },
+  {
+    version: '7.0.0',
+    pre: async ({ debug }) => {
+      // Drop the finalizer first: a cascade delete would remove the RabbitMQ CRDs and every team RabbitmqCluster.
+      const app = { ...ARGOCD_APP_PARAMS, name: 'rabbitmq-rabbitmq' }
+      try {
+        await k8s
+          .custom()
+          .patchNamespacedCustomObject(
+            { ...app, body: { metadata: { finalizers: null } } },
+            setHeaderOptions('Content-Type', PatchStrategy.MergePatch),
+          )
+        await k8s.custom().deleteNamespacedCustomObject(app)
+      } catch (e) {
+        if (!(e instanceof ApiException && e.code === 404)) debug.warn('Failed to detach rabbitmq app:', e)
+      }
     },
   },
 ]
