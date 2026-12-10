@@ -3,6 +3,7 @@ import { k8s } from '../k8s'
 import { removeApplication } from '../../cmd/apply-as-apps'
 import { removeTtyRoleBindings } from './remove-tty-rolebindings'
 import { detectAndRestartOutdatedIstioSidecars } from './restart-istio-sidecars'
+import { restartGrafanaOnOwnDexClient } from './restart-grafana-oidc'
 import { stripOversizedLastAppliedAnnotations } from './strip-oversized-annotations'
 import { ApiException } from '@kubernetes/client-node'
 
@@ -74,6 +75,14 @@ export const runtimeUpgrades: RuntimeUpgrades = [
     post: async () => {
       // otomi-operator is replaced by ExternalSecrets.
       await removeApplication('otomi-operator-otomi-operator')
+    },
+  },
+  {
+    version: '6.6.0',
+    post: async ({ debug }) => {
+      await restartGrafanaOnOwnDexClient(k8s.app(), k8s.core()).catch((e) =>
+        debug.warn('Failed to restart Grafana for its Dex client:', e),
+      )
     },
   },
 ]
