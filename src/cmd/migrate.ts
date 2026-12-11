@@ -72,10 +72,11 @@ export const deleteFile = (
 
 export const processDeletionEntry = (entry: string, values: Record<string, any>, deps = { deleteFile }): void => {
   unsetAtPath(entry, values)
-  const appMatch = entry.match(/^apps\.([^.\s]+)$/)
-  if (appMatch) {
-    const appName = appMatch[1]
-    deps.deleteFile(`env/apps/${appName}.yaml`)
+  // Whole apps and databases each live in their own file.
+  const fileMatch = entry.match(/^(apps|databases)\.([^.\s]+)$/)
+  if (fileMatch) {
+    const [, dir, name] = fileMatch
+    deps.deleteFile(`env/${dir}/${name}.yaml`)
   }
 }
 
@@ -427,9 +428,6 @@ export const preservePvcStorageClassInRawValues = async (
   const harborDbPvcs = await deps.listPvcs('harbor', 'cnpg.io/cluster=harbor-otomi-db,cnpg.io/pvcRole=PG_DATA')
   maybeSetRawValue('databases.harbor.storageClass', harborDbPvcs[0]?.spec?.storageClassName)
 
-  const keycloakDbDataPvc = await deps.listPvcs('keycloak', 'cnpg.io/cluster=keycloak-db,cnpg.io/pvcRole=PG_DATA')
-  maybeSetRawValue('databases.keycloak.storageClass', keycloakDbDataPvc[0]?.spec?.storageClassName)
-
   const kubeflowPvc = await deps.readPvc('kfp', 'mysql-pv-claim')
   maybeSetRawValue('apps.kubeflow-pipelines._rawValues.mysql.storage.storageClass', kubeflowPvc?.spec?.storageClassName)
 
@@ -559,6 +557,7 @@ const removeSopsConfig = async () => {
 const migrateGeneratedSecrets = async (values: Record<string, any>) => {
   const d = terminal('migrateGeneratedSecrets')
   const isTest = process.env.NODE_ENV === 'test'
+  // keycloak stays so its old sealed secret is discarded.
   const BASE_APPS = ['argocd', 'keycloak', 'oauth2-proxy', 'oauth2-proxy-redis', 'loki']
   const OPTIONAL_APPS = ['gitea', 'harbor', 'kubeflow-pipelines']
   const ALL_APPS = [...BASE_APPS, ...OPTIONAL_APPS]
@@ -671,12 +670,6 @@ const migrateGeneratedSecrets = async (values: Record<string, any>) => {
       await removeExternalSecret('argocd-redis-secret', 'argocd')
       d.info('Processing ArgoCD secrets.')
       await setSecret('argocd-redis', 'argocd', { auth: secrets.argocd.redisPassword })
-    }
-    if (secrets.keycloak) {
-      d.info('Processing Keycloak secrets.')
-      await setSecret('keycloak', SEALED_SECRETS_NAMESPACE, {
-        idpClientSecret: secrets.keycloak.idp_clientSecret,
-      })
     }
     if (otomiSecret) {
       d.info('Processing Otomi secrets.')

@@ -35,16 +35,6 @@ spec:
                 source: harbor-backup
             retentionPolicy: 7d
             schedule: 0 0 * * *
-        keycloak:
-            enabled: true
-            pathSuffix: keycloak-1
-            recovery:
-                backup:
-                    name: keycloak-backup
-                database: keycloak
-                owner: keycloak
-            retentionPolicy: 7d
-            schedule: 0 0 * * *
     gitea:
         enabled: true
         retentionPolicy: 7d

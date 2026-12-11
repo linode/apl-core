@@ -31,9 +31,6 @@ k8s:
       disableIstioInjection: true
     - name: dex
       app: dex
-    - name: keycloak
-    - name: apl-keycloak-operator
-      disableIstioInjection: true
     - name: knative-serving
       app: knative
       disablePolicyChecks: true
@@ -141,10 +138,6 @@ adminApps:
     tags: [demo]
   - name: istio
     tags: [ingress, egress, routing, security, tls, observability, policies]
-  - name: keycloak
-    path: /admin/otomi/console/
-    tags: [auth, sso]
-    ownHost: true
   - name: knative
     tags: [serverless, functions]
     deps: [istio]

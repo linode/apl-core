@@ -290,18 +290,19 @@ APL defines Kubernetes namespaces and their labels in the `core.yaml` file, at t
 
 Ingress for admin platform apps is defined in the `core.yaml` file, at the `adminApps` property. Ingress for team platform apps is defined in `core.yaml` at `teamApps` property. To learn more about possible ingress properties take a look at `#/definitions/service` schema in the `values-schema.yaml` file.
 
-## Integrating with keycloak
+## Integrating with Dex
 
-It is possible to integrate an app with Keycloak, by leveraging the following variables:
+It is possible to integrate an app with Dex, by leveraging the following variables:
 
 ```
 OIDC_ENDPOINT: {{ .Values._derived.oidcBaseUrl }}
-OIDC_CLIENT_ID: {{ .Values.apps.keycloak.idp.clientID  }}
-OIDC_CLIENT_SECRET: {{ .Values.apps.keycloak.idp.clientSecret }}
+OIDC_CLIENT_ID: {{ .Values._derived.oidcClientID }}
 OIDC_GROUPS_CLAIM: groups
-OIDC_NAME: keycloak
-OIDC_SCOPE: openid
+OIDC_NAME: dex
+OIDC_SCOPE: {{ join " " .Values._derived.oidcScopes }}
 ```
+
+The client secret is not a Helmfile value. Pull it with an ExternalSecret from the `core-secrets-store` ClusterSecretStore, using key `_derived.oidcClientSecretKey` and property `_derived.oidcClientSecretProperty` (see `values/argocd/argocd-raw.gotmpl`).
 
 To support untrusted certificates you may need to conditionally disable certificate validation:
 

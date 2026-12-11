@@ -14,7 +14,6 @@ bases:
 {{- $v := .Values }}
 {{- $a := $v.apps }}
 {{- $h := $a.harbor }}
-{{- $k := $a.keycloak }}
 
 releases:
   - name: gitea-db-secret-artifacts
@@ -29,13 +28,6 @@ releases:
     namespace: gitea
     labels:
       pkg: gitea
-      app: core
-    <<: *otomiDb
-  - name: keycloak-otomi-db
-    installed: {{ $k | get "enabled" false }}
-    namespace: keycloak
-    labels:
-      pkg: keycloak
       app: core
     <<: *otomiDb
   - name: harbor-otomi-db

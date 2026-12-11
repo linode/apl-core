@@ -29,7 +29,7 @@ releases:
       pkg: argocd-image-updater
     <<: *default
   - name: dex-artifacts
-    installed: {{ $a | get "dex.enabled" false }}
+    installed: true
     namespace: dex
     labels:
       pkg: dex
@@ -37,20 +37,8 @@ releases:
       pipeline: otomi-task-teams
     <<: *raw
   - name: dex
-    installed: {{ $a | get "dex.enabled" false }}
+    installed: true
     namespace: dex
     labels:
       pkg: dex
-    <<: *default
-  - name: keycloak-artifacts
-    installed: {{ $a | get "keycloak.enabled" false }}
-    namespace: keycloak
-    labels:
-      pkg: keycloak
-    <<: *raw
-  - name: keycloak
-    installed: {{ $a | get "keycloak.enabled" false }}
-    namespace: keycloak
-    labels:
-      pkg: keycloak
     <<: *default

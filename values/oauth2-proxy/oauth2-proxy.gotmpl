@@ -1,12 +1,10 @@
 {{- $v := .Values }}
-{{- $k := $v.apps.keycloak }}
 {{- $cm := $v.apps | get "cert-manager" }}
 {{- $oauth2 := $v.apps | get "oauth2-proxy" }}
 {{- $r := $v.apps | get "oauth2-proxy-redis" }}
 {{- $domainSuffix := $v.cluster.domainSuffix }}
 {{- $httpRoute := tpl (readFile "../../helmfile.d/snippets/routes.gotmpl") $v | fromYaml }}
 {{- $persistentStorageEnabled := hasKey $r "persistentVolumeSize" }}
-{{- $issuer := $v.otomi.oidc.authenticationLayer }}
 
 # get all public domains that don't have the cluster domain as root
 {{ $domains := list (print "." $domainSuffix) "oauth2-proxy.istio-system.svc.cluster.local" }}
@@ -50,7 +48,7 @@ config:
     upstreams = [ "static://200" ]
     # Custom
     ssl_insecure_skip_verify = {{ $v._derived.untrustedCA }}
-    provider = {{ ternary "oidc" "keycloak-oidc" (eq $issuer "dex") | quote }}
+    provider = "oidc"
     whitelist_domains = {{ $domains | toJson }}
     scope = {{ join " " $v._derived.oidcScopes | quote }}
     oidc_issuer_url = {{ $v._derived.oidcBaseUrl | quote }}
@@ -60,21 +58,13 @@ config:
     # oauth2-proxy substitutes {id_token} and calls this itself on sign-out.
     backend_logout_url = {{ . | quote }}
     {{- end }}
-    {{- if eq $issuer "dex" }}
-    # oauth2-proxy forces the consent screen by default; Dex honours that over its own
-    # skipApprovalScreen setting, unlike Keycloak which ignores it.
+    # oauth2-proxy forces the consent screen by default; Dex honours that over its own skipApprovalScreen setting.
     approval_prompt = "auto"
-    {{- end }}
     cookie_domains = {{ $cookieDomains | toJson }}
     # lax is enough for the redirect-based OIDC login and blocks cross-site delivery
     cookie_samesite = "lax"
-    {{- if eq $issuer "dex" }}
     # below the Dex ID token lifetime (25m)
     cookie_refresh = "20m"
-    {{- else }}
-    # same as the IdP access/ID token lifetime (1m)
-    cookie_refresh = "1m"
-    {{- end }}
     # same as the IdP session idle timeout (30m)
     cookie_expire = "30m"
     set_authorization_header = true

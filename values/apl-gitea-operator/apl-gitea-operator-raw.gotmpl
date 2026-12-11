@@ -1,7 +1,6 @@
 {{- $v := .Values }}
 {{- $c := $v.apps }}
 {{- $g := $c.gitea }}
-{{- $k := $c.keycloak }}
 {{- $teamConfig := dict }}
 {{- range $teamId, $team := $v.teamConfig }}
   {{- $teamSettings := $team.settings }}
