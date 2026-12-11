@@ -5,7 +5,7 @@ FROM node:${NODE_VERSION}-alpine AS binaries
 
 ARG TARGETARCH
 # https://github.com/kubernetes/kubernetes/releases
-ARG KUBECTL_VERSION=1.36.5
+ARG KUBECTL_VERSION=1.36.8
 # https://github.com/helm/helm/tags
 ARG HELM_VERSION=4.3.1
 # https://github.com/yannh/kubeconform/releases/
@@ -13,7 +13,7 @@ ARG KUBECONFORM_VERSION=0.8.0
 # https://github.com/helmfile/helmfile/releases
 ARG HELMFILE_VERSION=1.8.2
 # https://github.com/cloudnative-pg/cloudnative-pg/releases
-ARG CNPG_VERSION=1.30.1
+ARG CNPG_VERSION=1.30.2
 
 RUN apk add --no-cache \
   coreutils \
