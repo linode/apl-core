@@ -746,6 +746,11 @@ spec:
       jsonPath: .status.currentPrimary
       name: Primary
       type: string
+    - description: Failure domain topology satisfaction status
+      jsonPath: .status.conditions[?(@.type=='SyncReplicationTopologySatisfied')].reason
+      name: SyncTopology
+      priority: 1
+      type: string
     name: v1
     schema:
       openAPIV3Schema:
@@ -2267,6 +2272,14 @@ spec:
                   initdb:
                     description: Bootstrap the cluster via initdb
                     properties:
+                      allowPublicConnectToPostgres:
+                        description: |-
+                          Allows the `PUBLIC` pseudo-role to keep the `CONNECT` privilege on the
+                          `postgres` database, as PostgreSQL grants it by default. When `false`
+                          (the default), the operator revokes it when the cluster is bootstrapped.
+                          It only applies when the cluster is bootstrapped with `initdb`: the
+                          privileges of existing databases are never changed.
+                        type: boolean
                       builtinLocale:
                         description: |-
                           Specifies the locale name when the builtin provider is used.
@@ -2646,6 +2659,19 @@ spec:
                       Bootstrap the cluster taking a physical backup of another compatible
                       PostgreSQL instance
                     properties:
+                      additionalArgs:
+                        description: |-
+                          List of custom options to pass to the `pg_basebackup` command.
+
+                          IMPORTANT: Use with caution. The operator rejects the options it relies on,
+                          as listed in the bootstrap documentation, but it does not validate the
+                          others, and some of them may still interfere with its intended
+                          functionality or design.
+                          You are responsible for ensuring that the provided options are compatible
+                          with your environment and PostgreSQL version.
+                        items:
+                          type: string
+                        type: array
                       database:
                         description: 'Name of the database used by the application.
                           Default: `app`.'
@@ -2672,6 +2698,35 @@ spec:
                           a physical backup
                         minLength: 1
                         type: string
+                      tablespaceMapping:
+                        description: |-
+                          Maps each tablespace declared in `spec.tablespaces` to its location
+                          in the source instance.
+                        items:
+                          description: |-
+                            TablespaceMappingEntry maps a tablespace managed by CloudNativePG to the
+                            location of the same tablespace in the source instance of a `pg_basebackup`
+                            bootstrap.
+                          properties:
+                            name:
+                              description: Name of the tablespace, as declared in
+                                `spec.tablespaces`.
+                              minLength: 1
+                              type: string
+                            sourceLocation:
+                              description: |-
+                                Absolute path of the tablespace in the source instance. It must not
+                                contain the `=` or `\` characters and must be unique among the entries.
+                              minLength: 1
+                              type: string
+                          required:
+                          - name
+                          - sourceLocation
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
                     required:
                     - source
                     type: object
@@ -4030,6 +4085,16 @@ spec:
                   - name
                   type: object
                 type: array
+              immediateShutdownTimeout:
+                default: 30
+                description: |-
+                  The time in seconds that is allowed for a PostgreSQL instance to stop
+                  after an immediate shutdown request (used, for example, when a primary
+                  must step down and cannot wait for a graceful shutdown). Once this time
+                  has passed with PostgreSQL still running, the instance is considered
+                  unresponsive. Default value is 30 seconds.
+                format: int32
+                type: integer
               inheritedMetadata:
                 description: Metadata that will be inherited by all objects related
                   to the Cluster
@@ -4180,6 +4245,10 @@ spec:
                           description: |-
                             Date and time after which the role's password is no longer valid.
                             When omitted, the password will never expire (default).
+                            On a `DatabaseRole` whose password the operator generates with a
+                            `password.duration`, this is controlled by the operator instead: the role
+                            is valid until the generated password expires, and setting `validUntil`
+                            explicitly is rejected.
                           format: date-time
                           type: string
                       required:
@@ -4619,6 +4688,9 @@ spec:
                   The target value for the synchronous replication quorum, that can be
                   decreased if the number of ready standbys is lower than this.
                   Undefined or 0 disable synchronous replication.
+
+                  Deprecated: this field will be removed in CloudNativePG 1.33.0.
+                  Use `.spec.postgresql.synchronous` instead.
                 minimum: 0
                 type: integer
               minSyncReplicas:
@@ -4627,6 +4699,9 @@ spec:
                   Minimum number of instances required in synchronous replication with the
                   primary. Undefined or 0 allow writes to complete when no standby is
                   available.
+
+                  Deprecated: this field will be removed in CloudNativePG 1.33.0.
+                  Use `.spec.postgresql.synchronous` instead.
                 minimum: 0
                 type: integer
               monitoring:
@@ -5487,6 +5562,12 @@ spec:
                     description: |-
                       Requirements to be met by sync replicas. This will affect how the "synchronous_standby_names" parameter will be
                       set up.
+
+                      This field only applies to the legacy synchronous replication method.
+
+                      Deprecated: this field will be removed in CloudNativePG 1.33.0, along
+                      with the method. Use the failure domain options of
+                      `.spec.postgresql.synchronous` instead.
                     properties:
                       enabled:
                         description: This flag enables the constraints for sync replicas
@@ -5539,6 +5620,25 @@ spec:
                         - any
                         - first
                         type: string
+                      nodeFailureDomainKeys:
+                        description: |-
+                          NodeFailureDomainKeys is a list of Node label keys used to define
+                          failure domains. The values are read exclusively from the labels of the
+                          Node hosting each instance Pod: when a Node cannot be found (for
+                          example, drained or deleted after the Pod was scheduled), the whole
+                          topology extraction fails and the constraint is not applied. When set,
+                          the operator selects synchronous replicas from instances running on
+                          nodes whose label values differ from the primary's node for all the
+                          specified keys, so that synchronous replication spans failure domains
+                          such as availability zones or regions.
+                          When the replicas in failure domains different from the primary's are
+                          not enough to satisfy the configured number of synchronous standbys,
+                          the constraint is not applied and synchronous replicas are selected as
+                          if this field were not set.
+                          Mutually exclusive with `podFailureDomainKeys`.
+                        items:
+                          type: string
+                        type: array
                       number:
                         description: |-
                           Specifies the number of synchronous standby servers that
@@ -5548,6 +5648,28 @@ spec:
                         - message: The number of synchronous replicas should be greater
                             than zero
                           rule: self > 0
+                      podFailureDomainKeys:
+                        description: |-
+                          PodFailureDomainKeys is a list of Pod label keys used to define failure
+                          domains. The values are read exclusively from the labels of each
+                          instance Pod: a listed label that is not present on the Pod makes the
+                          whole topology extraction fail, so that the constraint is not applied,
+                          and the Node hosting the Pod is never consulted. When
+                          set, the operator selects synchronous replicas from instances whose
+                          label values differ from the primary's for all the specified keys, so
+                          that synchronous replication spans failure domains such as availability
+                          zones or regions. Starting from Kubernetes 1.35, the
+                          `topology.kubernetes.io/zone` and `topology.kubernetes.io/region`
+                          labels are automatically copied from the Node onto each Pod at
+                          scheduling time.
+                          When the replicas in failure domains different from the primary's are
+                          not enough to satisfy the configured number of synchronous standbys,
+                          the constraint is not applied and synchronous replicas are selected as
+                          if this field were not set.
+                          Mutually exclusive with `nodeFailureDomainKeys`.
+                        items:
+                          type: string
+                        type: array
                       standbyNamesPost:
                         description: |-
                           A user-defined list of application names to be added to
@@ -5574,7 +5696,19 @@ spec:
                       rule: self.dataDurability!='preferred' || ((!has(self.standbyNamesPre)
                         || self.standbyNamesPre.size()==0) && (!has(self.standbyNamesPost)
                         || self.standbyNamesPost.size()==0))
+                    - message: podFailureDomainKeys and nodeFailureDomainKeys are
+                        mutually exclusive
+                      rule: '!(has(self.podFailureDomainKeys) && self.podFailureDomainKeys.size()
+                        > 0 && has(self.nodeFailureDomainKeys) && self.nodeFailureDomainKeys.size()
+                        > 0)'
                 type: object
+                x-kubernetes-validations:
+                - message: syncReplicaElectionConstraint and synchronous failure domain
+                    keys are mutually exclusive
+                  rule: '!(has(self.syncReplicaElectionConstraint) && self.syncReplicaElectionConstraint.enabled
+                    && has(self.synchronous) && ((has(self.synchronous.podFailureDomainKeys)
+                    && self.synchronous.podFailureDomainKeys.size() > 0) || (has(self.synchronous.nodeFailureDomainKeys)
+                    && self.synchronous.nodeFailureDomainKeys.size() > 0)))'
               primaryLease:
                 description: |-
                   Configuration of the Kubernetes `Lease` used to coordinate safe primary
@@ -5674,13 +5808,13 @@ spec:
                         type: integer
                       isolationCheck:
                         description: |-
-                          Configure the feature that extends the liveness probe for a primary
-                          instance. In addition to the basic checks, this reports whether the
-                          primary is isolated from the Kubernetes API server and from its
-                          replicas, so the kubelet restarts it through the normal
-                          container-termination path (a smart shutdown, bounded by
-                          `.spec.smartShutdownTimeout`) when a network partition or API
-                          unavailability is detected. Enabled by default.
+                          Configure the primary isolation check, which stops a primary whose
+                          primary lease has gone past its renew deadline without a successful
+                          renewal, when at least one other instance is unreachable or names a
+                          different target primary, so that it stops accepting writes it can no
+                          longer safely serve. Its reaction time is set by the `primaryLease`
+                          timings and by `requestTimeout`, not by the liveness probe settings this
+                          stanza lives under. Enabled by default.
                         properties:
                           connectionTimeout:
                             default: 1000
@@ -5689,8 +5823,10 @@ spec:
                             type: integer
                           enabled:
                             default: true
-                            description: Whether primary isolation checking is enabled
-                              for the liveness probe
+                            description: |-
+                              Whether primary isolation checking is enabled. When disabled, an
+                              isolated primary is not stopped, but a primary that reaches a peer
+                              reporting a different target primary still is.
                             type: boolean
                           requestTimeout:
                             default: 1000
@@ -6540,6 +6676,15 @@ spec:
                       More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
                     type: object
                 type: object
+              resourcesUpdateStrategy:
+                description: |-
+                  How changes to `resources` reach running instances: `recreate`
+                  (default) rolls the Pods, `inPlace` resizes them when possible and
+                  rolls them otherwise. `inPlace` requires Kubernetes 1.33 or later.
+                enum:
+                - recreate
+                - inPlace
+                type: string
               schedulerName:
                 description: |-
                   If specified, the pod will be dispatched by specified Kubernetes
@@ -6812,11 +6957,12 @@ spec:
                 - metadata
                 type: object
               smartShutdownTimeout:
-                default: 180
                 description: |-
                   The time in seconds that controls the window of time reserved for the smart shutdown of Postgres to complete.
                   Make sure you reserve enough time for the operator to request a fast shutdown of Postgres
-                  (that is: `stopDelay` - `smartShutdownTimeout`). Default is 180 seconds.
+                  (that is: `stopDelay` - `smartShutdownTimeout`). The default is 0 seconds, which
+                  skips the smart shutdown and requests a fast shutdown right away.
+                  Before version 1.31, the default was 180 seconds.
                 format: int32
                 type: integer
               startDelay:
@@ -7901,6 +8047,68 @@ spec:
                   TimeLineID, Latest checkpoint's REDO location, Latest checkpoint's REDO
                   WAL file, and Time of latest checkpoint
                 type: string
+              divergedInstances:
+                additionalProperties:
+                  description: |-
+                    DivergedInstanceStatus describes a non-primary instance that replayed WAL
+                    past the point where the current primary's timeline forked away from its
+                    own. See ClusterStatus.DivergedInstances. The details are those of the
+                    first report and are not updated afterwards.
+                  properties:
+                    detectedAt:
+                      description: DetectedAt is when the divergence was first reported.
+                      type: string
+                    forkLSN:
+                      description: |-
+                        ForkLSN is where PrimaryTimeLineID forked away from TimeLineID. Empty
+                        when TimeLineID is not an ancestor of PrimaryTimeLineID at all.
+                      type: string
+                    parked:
+                      description: |-
+                        Parked is true once the operator has recorded the PGDATA PVC of the
+                        instance and keeps the instance fenced.
+                      type: boolean
+                    primaryTimeLineID:
+                      description: |-
+                        PrimaryTimeLineID is the newest timeline the instance had learned
+                        about from the primary, and could not switch to, when the divergence
+                        was first reported.
+                      minimum: 1
+                      type: integer
+                    pvcUID:
+                      description: |-
+                        PVCUID is the UID of the instance's PGDATA PersistentVolumeClaim when
+                        it was parked. A different UID means the data was rebuilt, for example
+                        by `kubectl cnpg destroy`. A Pod recreated over the same PVC stays
+                        contained.
+                      type: string
+                    replayLSN:
+                      description: |-
+                        ReplayLSN is how far the instance had replayed when the divergence
+                        was first reported. Together with ForkLSN it bounds the WAL
+                        (ForkLSN, ReplayLSN] the instance held that the primary did not.
+                      type: string
+                    timeLineID:
+                      description: |-
+                        TimeLineID is the timeline of the WAL the instance held when the
+                        divergence was first reported.
+                      minimum: 1
+                      type: integer
+                  required:
+                  - detectedAt
+                  - primaryTimeLineID
+                  - replayLSN
+                  - timeLineID
+                  type: object
+                description: |-
+                  DivergedInstances reports the non-primary instances that replayed WAL
+                  past the point where the current primary's timeline forked away from
+                  theirs, so they can never follow it again. Each instance detects this
+                  from its own pg_wal. The operator fences it and drops its replication
+                  slot on the primary. The entry is removed when the instance stops
+                  reporting a divergence or, once parked, when its PGDATA PVC is replaced
+                  or removed.
+                type: object
               firstRecoverabilityPoint:
                 description: |-
                   The first recoverability point, stored as a date in RFC3339 format.
@@ -8616,6 +8824,14 @@ spec:
       jsonPath: .status.message
       name: Message
       type: string
+    - description: When the generated password expires
+      jsonPath: .status.password.expiration
+      name: Password Expiration
+      type: string
+    - description: When the generated client certificate expires
+      jsonPath: .status.clientCertificate.expiration
+      name: Certificate Expiration
+      type: string
     name: v1
     schema:
       openAPIV3Schema:
@@ -8655,13 +8871,48 @@ spec:
                   is stored in a Secret named `<databaserole-name>-client-cert`.
                   Requires login to be true.
                 properties:
+                  duration:
+                    description: |-
+                      Duration is the lifetime of the generated client certificate, at least one
+                      minute. Expressed in Go duration units, so a day has to be written as
+                      hours: 90 days is `2160h`. Defaults to the operator's
+                      `CERTIFICATE_DURATION` setting (90 days).
+                    type: string
                   enabled:
                     default: true
                     description: |-
                       Enabled turns on client certificate issuance for this role. When true,
                       the role must have login enabled. Defaults to true when the block is present.
                     type: boolean
+                  renewBefore:
+                    description: |-
+                      RenewBefore is how long before expiry the certificate is renewed, in Go
+                      duration units, at most half of `duration` and only accepted together with
+                      it. Defaults to the operator's `EXPIRING_CHECK_THRESHOLD` setting (7 days),
+                      capped at half the lifetime. Renewal generates a new private key along with
+                      the new certificate.
+                    type: string
                 type: object
+                x-kubernetes-validations:
+                - message: 'duration must be expressed in Go duration units, where
+                    a day is not a unit: 90 days is 2160h'
+                  rule: '!has(self.duration) || self.duration.matches(''^([0-9]+([.][0-9]+)?(ns|us|ms|s|m|h))+$'')'
+                - message: 'renewBefore must be expressed in Go duration units, where
+                    a day is not a unit: 7 days is 168h'
+                  rule: '!has(self.renewBefore) || self.renewBefore.matches(''^([0-9]+([.][0-9]+)?(ns|us|ms|s|m|h))+$'')'
+                - message: renewBefore requires duration to be set
+                  rule: '!has(self.renewBefore) || has(self.duration)'
+                - message: renewBefore must be at most half of duration
+                  rule: '!has(self.renewBefore) || !has(self.duration) || !self.renewBefore.matches(''^([0-9]+([.][0-9]+)?(ns|us|ms|s|m|h))+$'')
+                    || !self.duration.matches(''^([0-9]+([.][0-9]+)?(ns|us|ms|s|m|h))+$'')
+                    || duration(self.renewBefore) + duration(self.renewBefore) <=
+                    duration(self.duration)'
+                - message: duration must be at least 1m
+                  rule: '!has(self.duration) || !self.duration.matches(''^([0-9]+([.][0-9]+)?(ns|us|ms|s|m|h))+$'')
+                    || duration(self.duration) >= duration(''1m'')'
+                - message: renewBefore must be at least 30s
+                  rule: '!has(self.renewBefore) || !self.renewBefore.matches(''^([0-9]+([.][0-9]+)?(ns|us|ms|s|m|h))+$'')
+                    || duration(self.renewBefore) >= duration(''30s'')'
               cluster:
                 description: The corresponding cluster
                 properties:
@@ -8745,6 +8996,142 @@ spec:
               name:
                 description: Name of the role
                 type: string
+              password:
+                description: |-
+                  Password configures how the operator manages the password of this role,
+                  instead of requiring a pre-existing Secret through `passwordSecret` or
+                  disabling it through `disablePassword`. Mutually exclusive with both.
+                properties:
+                  criteria:
+                    description: |-
+                      Criteria constrains the generated password. Only meaningful when `mode`
+                      is `generate`.
+                    properties:
+                      allowRepeat:
+                        description: |-
+                          AllowRepeat allows the same character to appear more than once in the
+                          generated password.
+                        type: boolean
+                      digits:
+                        description: |-
+                          Digits is the number of digits in the generated password. Defaults to 25%
+                          of its length, and never to more than 10: unless `allowRepeat` is set, the
+                          generator cannot use the same digit twice.
+                        minimum: 0
+                        type: integer
+                      length:
+                        default: 24
+                        description: Length of the generated password.
+                        maximum: 1024
+                        minimum: 8
+                        type: integer
+                      noUpper:
+                        description: NoUpper disables uppercase characters in the
+                          generated password.
+                        type: boolean
+                      symbolCharacters:
+                        description: |-
+                          SymbolCharacters is the set of symbols the generated password can draw
+                          from. Defaults to the symbols of the generator (``~!@#$%^&*()_+`-={}|[]\:"<>?,./``).
+                          Only ASCII punctuation is accepted: a letter or a digit here would collide
+                          with the rest of the password when `allowRepeat` is not set, and whitespace
+                          would be trimmed away before the password is applied to the role.
+                        minLength: 1
+                        pattern: ^[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]+$
+                        type: string
+                      symbols:
+                        description: |-
+                          Symbols is the number of symbol characters in the generated password.
+                          Defaults to 0.
+                        minimum: 0
+                        type: integer
+                    type: object
+                    x-kubernetes-validations:
+                    - message: the number of digits and symbols must not exceed the
+                        password length
+                      rule: '(has(self.digits) ? self.digits : (self.length / 4 >
+                        10 ? 10 : self.length / 4)) + (has(self.symbols) ? self.symbols
+                        : 0) <= self.length'
+                    - message: 'without allowRepeat the password cannot contain more
+                        letters than are available: 52, or 26 with noUpper. Shorten
+                        the length, or ask for more digits and symbols'
+                      rule: '(has(self.allowRepeat) && self.allowRepeat) || self.length
+                        - (has(self.digits) ? self.digits : (self.length / 4 > 10
+                        ? 10 : self.length / 4)) - (has(self.symbols) ? self.symbols
+                        : 0) <= ((has(self.noUpper) && self.noUpper) ? 26 : 52)'
+                    - message: without allowRepeat the password cannot contain more
+                        than 10 digits
+                      rule: (has(self.allowRepeat) && self.allowRepeat) || !has(self.digits)
+                        || self.digits <= 10
+                    - message: without allowRepeat the password cannot contain more
+                        symbols than the length of symbolCharacters (30 symbols by
+                        default)
+                      rule: '(has(self.allowRepeat) && self.allowRepeat) || !has(self.symbols)
+                        || self.symbols <= (has(self.symbolCharacters) ? size(self.symbolCharacters)
+                        : 30)'
+                  duration:
+                    description: |-
+                      Duration is the lifetime of the generated password, at least one minute:
+                      once it is reached, minus `renewBefore`, the operator generates a new
+                      password and applies it to the role. When unset, the password is generated
+                      once and never rotated. Only allowed when `mode` is `generate`, since
+                      nothing else here rotates a password.
+                    type: string
+                  mode:
+                    description: |-
+                      Mode governs how the operator manages the password of this role, and is
+                      required whenever the `password` stanza is present: `generate` generates
+                      and rotates a password kept in a Secret the operator owns; `secret`
+                      reads the password from an existing Secret named by `secret`, without
+                      generating or owning one; `external` stops managing it, deleting any
+                      Secret previously generated and setting the password it held to NULL,
+                      while leaving a password it never generated untouched; `setNull` sets the
+                      password of the role to NULL in PostgreSQL, disabling password
+                      authentication for it. It has no default, since asking for a password
+                      without saying how it is managed is ambiguous, and cannot be removed
+                      once set: the mode always has to say what happens to the password.
+                    enum:
+                    - generate
+                    - secret
+                    - external
+                    - setNull
+                    type: string
+                  renewBefore:
+                    description: |-
+                      RenewBefore is how long before the end of its lifetime the password is
+                      rotated. Only meaningful together with `duration`, and it must be at most
+                      half of it, so that the password is not due for rotation as soon as it is
+                      generated. Defaults to the operator's `EXPIRING_CHECK_THRESHOLD` setting
+                      (7 days), capped at half of the lifetime. Only allowed when `mode` is
+                      `generate`, since nothing else here rotates a password.
+                    type: string
+                  secret:
+                    description: |-
+                      Secret is the name of the Secret holding the password of this role: the
+                      one the operator generates into and never overwrites if it does not own
+                      (when `mode` is `generate`, defaulting to `<databaserole-name>-password`),
+                      or an existing one to read the password from, required and never written
+                      to (when `mode` is `secret`). Only meaningful in those two modes.
+                    type: string
+                required:
+                - mode
+                type: object
+                x-kubernetes-validations:
+                - message: renewBefore requires duration, and must be at most half
+                    of it
+                  rule: '!has(self.renewBefore) || (has(self.duration) && duration(self.renewBefore).getSeconds()
+                    * 2 <= duration(self.duration).getSeconds())'
+                - message: duration must be at least 1m
+                  rule: '!has(self.duration) || duration(self.duration) >= duration(''1m'')'
+                - message: secret is required when mode is secret
+                  rule: self.mode != 'secret' || has(self.secret)
+                - message: secret is only meaningful when mode is generate or secret
+                  rule: self.mode == 'generate' || self.mode == 'secret' || !has(self.secret)
+                - message: criteria is only meaningful when mode is generate
+                  rule: self.mode == 'generate' || !has(self.criteria)
+                - message: duration and renewBefore are only meaningful when mode
+                    is generate
+                  rule: self.mode == 'generate' || (!has(self.duration) && !has(self.renewBefore))
               passwordSecret:
                 description: |-
                   Secret containing the password of the role (if present).
@@ -8779,6 +9166,10 @@ spec:
                 description: |-
                   Date and time after which the role's password is no longer valid.
                   When omitted, the password will never expire (default).
+                  On a `DatabaseRole` whose password the operator generates with a
+                  `password.duration`, this is controlled by the operator instead: the role
+                  is valid until the generated password expires, and setting `validUntil`
+                  explicitly is rejected.
                 format: date-time
                 type: string
             required:
@@ -8806,6 +9197,18 @@ spec:
             - message: clientCertificate requires the role to have login enabled
               rule: '!has(self.clientCertificate) || !self.clientCertificate.enabled
                 || self.login'
+            - message: password and passwordSecret are mutually exclusive
+              rule: '!has(self.password) || !has(self.passwordSecret)'
+            - message: password and disablePassword are mutually exclusive
+              rule: '!has(self.password) || !has(self.disablePassword) || !self.disablePassword'
+            - message: 'validUntil cannot be set when the operator generates a password
+                with a duration: the expiration of the generated password is what
+                the role is valid until'
+              rule: '!has(self.validUntil) || !has(self.password) || self.password.mode
+                != ''generate'' || !has(self.password.duration)'
+            - message: 'password cannot be removed once set: pick the mode that describes
+                how the password is managed now, such as external'
+              rule: '!has(oldSelf.password) || has(self.password)'
           status:
             description: |-
               Most recently observed status of the DatabaseRole. This data may not be up
@@ -8896,6 +9299,52 @@ spec:
                   desired state that was synchronized
                 format: int64
                 type: integer
+              password:
+                description: |-
+                  Password holds the observed state of the generated password, when password
+                  generation is enabled.
+                properties:
+                  appliedExpiration:
+                    description: |-
+                      AppliedExpiration is the expiration last applied to the role as its
+                      VALID UNTIL, in RFC3339 format. Written by the instance manager, not the
+                      operator, and used to tell whether the role still needs to be applied
+                      after `expiration` moved without the password Secret changing.
+                    type: string
+                  expiration:
+                    description: |-
+                      Expiration is the time at which the generated password is considered
+                      expired, in RFC3339 format: the operator rotates it `renewBefore` ahead of
+                      that. It is empty when rotation is not enabled.
+                    type: string
+                  issuedAt:
+                    description: |-
+                      IssuedAt is the time the current generated password was issued, in RFC3339
+                      format. The expiration and rotation deadline are derived from it and the
+                      role's current duration/renewBefore, recomputed on every reconciliation.
+                    type: string
+                  message:
+                    description: |-
+                      Message contains a human-readable explanation of the current password
+                      status, such as why generation was skipped or why an existing Secret was
+                      left untouched.
+                    type: string
+                  pendingRevocation:
+                    description: |-
+                      PendingRevocation is set by the operator when it deleted the Secret
+                      holding a password it had generated, and the role stopped managing the
+                      password instead of replacing it: the password is still set on the role
+                      in PostgreSQL and nothing can read it any more, so it has to be set to
+                      NULL. The instance manager clears it once it has done so.
+                    type: boolean
+                  secretName:
+                    description: |-
+                      SecretName is the name of the Secret the password was generated into. The
+                      operator records it to recognize the Secret as its own once the role stops
+                      generating a password, or starts generating it somewhere else, and delete
+                      what it left behind.
+                    type: string
+                type: object
               secretResourceVersion:
                 description: |-
                   SecretResourceVersion is the resource version of the password secret
@@ -9140,18 +9589,20 @@ spec:
                       description: List of roles for which `USAGE` privileges on the
                         FDW are granted or revoked.
                       items:
-                        description: UsageSpec configures a usage for a foreign data
-                          wrapper
+                        description: UsageSpec grants or revokes a privilege for a
+                          role, or for `public`
                         properties:
                           name:
-                            description: Name of the usage
+                            description: Name of the role, or `public` to target all
+                              roles
                             type: string
                             x-kubernetes-validations:
                             - message: name is required
                               rule: self != ''
                           type:
                             default: grant
-                            description: The type of usage
+                            description: Whether the privilege is granted to or revoked
+                              from the role
                             enum:
                             - grant
                             - revoke
@@ -9249,6 +9700,123 @@ spec:
                   Maps to the `OWNER TO` command of `ALTER DATABASE`.
                   The role name of the user who owns the database inside PostgreSQL.
                 type: string
+              permissions:
+                description: |-
+                  Permissions defines the privileges to grant or revoke on the database
+                  itself, keyed by privilege. Each entry carries a role name and a type of
+                  `grant` (default) or `revoke`, mirroring the existing usage model.
+                properties:
+                  all:
+                    description: |-
+                      List of roles for which every database privilege (`CONNECT`, `CREATE`
+                      and `TEMPORARY`) is granted or revoked. This is only a shortcut: it is
+                      expanded into the three individual privileges before reconciliation, and
+                      the status reports the expanded entries.
+                    items:
+                      description: UsageSpec grants or revokes a privilege for a role,
+                        or for `public`
+                      properties:
+                        name:
+                          description: Name of the role, or `public` to target all
+                            roles
+                          type: string
+                          x-kubernetes-validations:
+                          - message: name is required
+                            rule: self != ''
+                        type:
+                          default: grant
+                          description: Whether the privilege is granted to or revoked
+                            from the role
+                          enum:
+                          - grant
+                          - revoke
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                  connect:
+                    description: |-
+                      List of roles for which the `CONNECT` privilege on the database is granted or revoked.
+                      Maps to `GRANT CONNECT ON DATABASE ... TO ...` / `REVOKE CONNECT ON DATABASE ... FROM ...`.
+                    items:
+                      description: UsageSpec grants or revokes a privilege for a role,
+                        or for `public`
+                      properties:
+                        name:
+                          description: Name of the role, or `public` to target all
+                            roles
+                          type: string
+                          x-kubernetes-validations:
+                          - message: name is required
+                            rule: self != ''
+                        type:
+                          default: grant
+                          description: Whether the privilege is granted to or revoked
+                            from the role
+                          enum:
+                          - grant
+                          - revoke
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                  create:
+                    description: |-
+                      List of roles for which the `CREATE` privilege on the database is granted or revoked.
+                      Maps to `GRANT CREATE ON DATABASE ... TO ...` / `REVOKE CREATE ON DATABASE ... FROM ...`.
+                    items:
+                      description: UsageSpec grants or revokes a privilege for a role,
+                        or for `public`
+                      properties:
+                        name:
+                          description: Name of the role, or `public` to target all
+                            roles
+                          type: string
+                          x-kubernetes-validations:
+                          - message: name is required
+                            rule: self != ''
+                        type:
+                          default: grant
+                          description: Whether the privilege is granted to or revoked
+                            from the role
+                          enum:
+                          - grant
+                          - revoke
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                  temporary:
+                    description: |-
+                      List of roles for which the `TEMPORARY` privilege on the database is granted or revoked.
+                      Maps to `GRANT TEMPORARY ON DATABASE ... TO ...` / `REVOKE TEMPORARY ON DATABASE ... FROM ...`.
+                    items:
+                      description: UsageSpec grants or revokes a privilege for a role,
+                        or for `public`
+                      properties:
+                        name:
+                          description: Name of the role, or `public` to target all
+                            roles
+                          type: string
+                          x-kubernetes-validations:
+                          - message: name is required
+                            rule: self != ''
+                        type:
+                          default: grant
+                          description: Whether the privilege is granted to or revoked
+                            from the role
+                          enum:
+                          - grant
+                          - revoke
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    type: array
+                type: object
               schemas:
                 description: The list of schemas to be managed in the database
                 items:
@@ -9272,8 +9840,71 @@ spec:
                       description: |-
                         The role name of the user who owns the schema inside PostgreSQL.
                         It maps to the `AUTHORIZATION` parameter of `CREATE SCHEMA` and the
-                        `OWNER TO` command of `ALTER SCHEMA`.
+                        `OWNER TO` command of `ALTER SCHEMA`. If left empty, the schema is
+                        owned by `postgres`, the role CloudNativePG uses to connect to the
+                        database.
                       type: string
+                    permissions:
+                      description: |-
+                        Permissions defines the privileges to grant or revoke on the schema,
+                        keyed by privilege. Each entry carries a role name and a type of
+                        `grant` (default) or `revoke`, mirroring the existing usage model.
+                      properties:
+                        create:
+                          description: |-
+                            List of roles for which the `CREATE` privilege on the schema is granted or revoked.
+                            Maps to `GRANT CREATE ON SCHEMA ... TO ...` / `REVOKE CREATE ON SCHEMA ... FROM ...`.
+                          items:
+                            description: UsageSpec grants or revokes a privilege for
+                              a role, or for `public`
+                            properties:
+                              name:
+                                description: Name of the role, or `public` to target
+                                  all roles
+                                type: string
+                                x-kubernetes-validations:
+                                - message: name is required
+                                  rule: self != ''
+                              type:
+                                default: grant
+                                description: Whether the privilege is granted to or
+                                  revoked from the role
+                                enum:
+                                - grant
+                                - revoke
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          type: array
+                        usage:
+                          description: |-
+                            List of roles for which the `USAGE` privilege on the schema is granted or revoked.
+                            Maps to `GRANT USAGE ON SCHEMA ... TO ...` / `REVOKE USAGE ON SCHEMA ... FROM ...`.
+                          items:
+                            description: UsageSpec grants or revokes a privilege for
+                              a role, or for `public`
+                            properties:
+                              name:
+                                description: Name of the role, or `public` to target
+                                  all roles
+                                type: string
+                                x-kubernetes-validations:
+                                - message: name is required
+                                  rule: self != ''
+                              type:
+                                default: grant
+                                description: Whether the privilege is granted to or
+                                  revoked from the role
+                                enum:
+                                - grant
+                                - revoke
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          type: array
+                      type: object
                   required:
                   - name
                   type: object
@@ -9337,18 +9968,20 @@ spec:
                       description: List of roles for which `USAGE` privileges on the
                         server are granted or revoked.
                       items:
-                        description: UsageSpec configures a usage for a foreign data
-                          wrapper
+                        description: UsageSpec grants or revokes a privilege for a
+                          role, or for `public`
                         properties:
                           name:
-                            description: Name of the usage
+                            description: Name of the role, or `public` to target all
+                              roles
                             type: string
                             x-kubernetes-validations:
                             - message: name is required
                               rule: self != ''
                           type:
                             default: grant
-                            description: The type of usage
+                            description: Whether the privilege is granted to or revoked
+                              from the role
                             enum:
                             - grant
                             - revoke
@@ -9454,6 +10087,39 @@ spec:
                   desired state that was synchronized
                 format: int64
                 type: integer
+              permissions:
+                description: |-
+                  Permissions is the status of the managed database permissions, with
+                  one entry per privilege and role (`all` is reported expanded)
+                items:
+                  description: |-
+                    DatabasePermissionStatus is the status of a single privilege granted to
+                    or revoked from a role on the database
+                  properties:
+                    applied:
+                      description: |-
+                        True if the privilege granted by the database owner to the role
+                        matches the requested change
+                      type: boolean
+                    message:
+                      description: Message is the reconciliation message of this entry
+                      type: string
+                    name:
+                      description: The name of the role
+                      type: string
+                    privilege:
+                      description: 'The privilege: `CONNECT`, `CREATE` or `TEMPORARY`'
+                      type: string
+                    type:
+                      description: The requested change
+                      type: string
+                  required:
+                  - applied
+                  - name
+                  - privilege
+                  - type
+                  type: object
+                type: array
               schemas:
                 description: Schemas is the status of the managed schemas
                 items:
