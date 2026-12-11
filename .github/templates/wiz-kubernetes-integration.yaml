@@ -1,30 +1,24 @@
 global:
+  clusterExternalId: "$ID"
   wizApiToken:
-    clientId: '__WIZ_CLIENT_ID__'
-    clientToken: '__WIZ_CLIENT_TOKEN__'
-    clientEndpoint: ''
+    secret:
+      create: false
+      name: wiz-api-token
 
 wiz-kubernetes-connector:
   enabled: true
   autoCreateConnector:
-    connectorName: '<connectorName>'
-    clusterExternalId: '<clusterExternalId>'
+    clusterFlavor: LKE
+    connectorName: "$LABEL"
   wiz-broker:
+    enabled: true
+
+wiz-admission-controller:
+  enabled: true
+  webhook:
+    clusterExternalId: "$ID"
+  kubernetesAuditLogsWebhook:
     enabled: true
 
 wiz-sensor:
   enabled: false
-  imagePullSecret:
-    create: false
-    name: 'sensor-image-pull'
-
-wiz-admission-controller:
-  enabled: true
-  kubernetesAuditLogsWebhook:
-    enabled: true
-  opaWebhook:
-    enabled: true
-  imageIntegrityWebhook:
-    enabled: false
-    policies:
-      - my-image-trust-policy
