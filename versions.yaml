@@ -1,8 +1,7 @@
-api: main
-console: main
-consoleLogin: main
-tasks: main
-tools: main
+api: APL-2342
+console: APL-2342
+tasks: APL-2342
+tools: APL-2342
 aplCharts: main
 tty: v2.0.1
 gitServer: v0.3.2

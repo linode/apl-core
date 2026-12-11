@@ -69,3 +69,16 @@ changes:
   - version: 78
     mutations:
       - apps.dex.enabled: true
+  - version: 79
+    deletions:
+      - apps.keycloak
+      - apps.apl-keycloak-operator
+      - databases.keycloak
+      - platformBackups.database.keycloak
+      - otomi.oidc
+      - oidc.usernameClaimMapper
+      - oidc.subClaimMapper
+      - oidc.platformAdminGroupID
+      - oidc.allTeamsAdminGroupID
+      - oidc.teamAdminGroupID
+      - apps.dex.enabled

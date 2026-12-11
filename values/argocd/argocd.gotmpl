@@ -1,6 +1,5 @@
 {{- $v := .Values }}
 {{- $a := $v.apps.argocd }}
-{{- $k := $v.apps.keycloak }}
 {{- $httpRoute := tpl (readFile "../../helmfile.d/snippets/routes.gotmpl") $v | fromYaml }}
 {{- $hostname := print "argocd." $v.cluster.domainSuffix }}
 global:

@@ -139,7 +139,6 @@ environments:
             useBackupPlugin: true
             _rawValues: {}
           dex:
-            enabled: true
             replicas: 2
             idp:
               clientID: otomi
@@ -321,32 +320,6 @@ environments:
                 limits:
                   cpu: "2"
                   memory: 2Gi
-            _rawValues: {}
-          keycloak:
-            enabled: false
-            adminUsername: otomi-admin
-            theme: otomi
-            databaseMaxConnections: 28
-            databaseMinConnections: 5
-            databaseInitialConnections: 5
-            resources:
-              keycloak:
-                requests:
-                  cpu: 100m
-                  memory: 640Mi
-                limits:
-                  cpu: "2"
-                  memory: 2Gi
-              operator:
-                requests:
-                  cpu: 100m
-                  memory: 336Mi
-                limits:
-                  cpu: "1"
-                  memory: 1Gi
-            idp:
-              alias: otomi-idp
-              clientID: otomi
             _rawValues: {}
           knative:
             enabled: false
@@ -864,16 +837,6 @@ environments:
                   cpu: "1"
                   memory: 1Gi
             _rawValues: {}
-          apl-keycloak-operator:
-            resources:
-              operator:
-                requests:
-                  cpu: 50m
-                  memory: 128Mi
-                limits:
-                  cpu: "1"
-                  memory: 1Gi
-            _rawValues: {}
           promtail:
             enabled: false
             resources:
@@ -1030,34 +993,6 @@ environments:
                   memory: 1G
             _rawValues: {}
         databases:
-          keycloak:
-            imageName: null
-            size: 5Gi
-            walStorageSize: 5Gi
-            replicas: 2
-            recovery: {}
-            externalClusters: []
-            # Optimized memory based on actual workload: shared_buffers + work_mem * 2 * max_connections + overhead
-            # Platform databases handle small datasets with low complexity queries (mainly PK lookups)
-            # Memory calculation: 32MB (shared_buffers) + 2MB * 2 * 32 + 32MB (overhead) = 192Mi
-            resources:
-              limits:
-                cpu: "200m"
-                memory: 192Mi
-              requests:
-                cpu: "200m"
-                memory: 192Mi
-            backupSidecarResources:
-              limits:
-                cpu: "300m"
-                memory: 256Mi
-              requests:
-                cpu: "50m"
-                memory: 48Mi
-            postgresqlParameters:
-              max_connections: "32"
-              shared_buffers: 64MB
-              work_mem: 2MB
           harbor:
             imageName: null
             size: 5Gi
@@ -1130,11 +1065,6 @@ environments:
               retentionPolicy: 7d
               schedule: 0 0 * * *
               pathSuffix: gitea
-            keycloak:
-              enabled: false
-              retentionPolicy: 7d
-              schedule: 0 0 * * *
-              pathSuffix: keycloak
           gitea:
             enabled: false
             retentionPolicy: 7d
@@ -1184,8 +1114,6 @@ environments:
           isPreInstalled: false
           useORCS: true
           aiEnabled: false
-          oidc:
-            authenticationLayer: dex
         users: []
         versions:
-          specVersion: 78
+          specVersion: 79

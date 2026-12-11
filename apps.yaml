@@ -21,7 +21,7 @@ appsInfo:
     license: Apache 2.0
     dependencies: None
     about: Argo CD is a declarative, GitOps continuous delivery tool for Kubernetes.
-    integration: Argo CD is configured by App Platform to use the SSO provided by keycloak, and maps App Platform groups to Argo CD roles. The otomi-admin role is made super admin within Argo CD. The team-admin role has access to Argo CD and is admin of all team projects. Members of team roles are only allowed to administer their own projects. All Teams will automatically get access to a Git repo, and Argo CD is configured to listen to this repo. All a team has to do is to fill their repo with intended state, commit, and automation takes care of the rest.
+    integration: Argo CD is configured by App Platform to use the SSO provided by Dex, and maps App Platform groups to Argo CD roles. The otomi-admin role is made super admin within Argo CD. The team-admin role has access to Argo CD and is admin of all team projects. Members of team roles are only allowed to administer their own projects. All Teams will automatically get access to a Git repo, and Argo CD is configured to listen to this repo. All a team has to do is to fill their repo with intended state, commit, and automation takes care of the rest.
   cert-manager:
     title: Cert-manager
     appVersion: 1.21.3
@@ -56,7 +56,7 @@ appsInfo:
     license: Apache 2.0
     dependencies: None
     about: Dex is an OpenID Connect identity provider that supports authentication through external identity providers.
-    integration: App Platform can use Dex as its authentication provider, configured through the platform OIDC settings.
+    integration: Dex is the authentication provider for App Platform and is always enabled. All platform apps log in through Dex, which can broker an external identity provider configured in the platform OIDC settings.
   external-dns:
     title: External DNS
     appVersion: 0.21.0
@@ -120,24 +120,6 @@ appsInfo:
     license: Apache 2.0
     about: Istio is an open platform for providing a uniform way to integrate microservices, manage traffic flow across microservices, enforce policies and aggregate telemetry data. Istio's control plane provides an abstraction layer over the underlying cluster management platform.
     integration: App Platform has security best practices built in, and is designed for intrusion. Istio is used by App Platform as a service mesh to deliver mTLS enforcement for all traffic that is deemed compromisable, egress control to force teams to choose explicit egress endpoints, and advanced routing capabilities such as weight based load balancing (A/B or blue/green testing). Istio is part of the core of App Platform and can not be disabled.
-  keycloak:
-    title: Keycloak
-    appVersion: 26.8.2
-    repo: https://github.com/keycloak/keycloak
-    maintainers: Keycloak
-    relatedLinks:
-      - https://www.keycloak.org/documentation
-    license: Apache 2.0
-    dependencies: CloudNativePG
-    about: Keycloak is an Open Source Identity and Access Management solution for modern Applications and Services.
-    integration: The SSO login page for App Platform is served by Keycloak. Keycloak is used as an identity broker or provider for all App Platform integrated applications. By default Keycloak is configured as an Identity Broker. Keycloak is part of the core of App Platform and is always enabled.
-    isDeprecated: true
-    deprecationInfo:
-      message: Keycloak is being deprecated in favor of using Dex.
-      reasons:
-        - Keycloak will no longer be maintained as part of App Platform.
-      options:
-        - Click 'I understand' to continue using Keycloak.
   knative:
     title: Knative Operator
     appVersion: 1.24.0
