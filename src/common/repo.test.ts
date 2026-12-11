@@ -7,17 +7,29 @@ import {
   getResourceFileName,
   getResourceName,
   getTeamNameFromJsonPath,
+  loadValues,
   renderManifest,
   saveResourceGroupToFiles,
   sortTeamConfigArraysByName,
   sortUserArraysByName,
   attachGitConfig,
 } from 'src/common/repo'
+import { set } from 'lodash'
+import { writeValuesToFile } from './values'
+
+jest.mock('../common/values', () => ({
+  writeValuesToFile: jest.fn(),
+}))
 
 jest.mock('../common/git-config', () => ({
   GIT_DEFAULT_CONFIG: jest.requireActual('../common/git-config').GIT_DEFAULT_CONFIG,
-  getGitCredentials: jest.fn().mockResolvedValue({ repoUrl: 'test-repo' }),
+  getGitCredentials: jest.fn(),
   getOldGitCredentials: jest.fn(),
+}))
+
+jest.mock('../common/k8s', () => ({
+  ...jest.requireActual('../common/k8s'),
+  resolveApiServerEndpoint: jest.fn(),
 }))
 
 describe('getFilePath', () => {
@@ -723,8 +735,11 @@ describe('AplCatalog', () => {
   })
 
   describe('saveResourceGroupToFiles', () => {
+    afterEach(() => {
+      jest.clearAllMocks()
+    })
+
     it('should save a single catalog to a file', async () => {
-      const writeValuesToFile = jest.fn()
       const valuesPublic = {
         catalogs: {
           default: {
@@ -750,7 +765,6 @@ describe('AplCatalog', () => {
     })
 
     it('should save multiple catalogs to separate files', async () => {
-      const writeValuesToFile = jest.fn()
       const valuesPublic = {
         catalogs: {
           default: {
@@ -789,8 +803,6 @@ describe('AplCatalog', () => {
     })
 
     it('should not write anything when there are no catalogs', async () => {
-      const writeValuesToFile = jest.fn()
-
       await saveResourceGroupToFiles(catalogFileMap, {}, {}, { writeValuesToFile })
 
       expect(writeValuesToFile).not.toHaveBeenCalled()
@@ -798,87 +810,207 @@ describe('AplCatalog', () => {
   })
 })
 
-describe('attachGitConfig', () => {
+describe('loading dynamic cluster values', () => {
   const { getGitCredentials, getOldGitCredentials } = require('../common/git-config')
+  const { resolveApiServerEndpoint } = require('../common/k8s')
   const originalNodeEnv = process.env.NODE_ENV
 
   beforeEach(async () => {
     process.env.NODE_ENV = 'production'
+    getGitCredentials.mockResolvedValue({ repoUrl: 'test-repo' })
   })
 
   afterEach(async () => {
     process.env.NODE_ENV = originalNodeEnv
+    jest.resetAllMocks()
   })
 
-  it('should set otomi.git from stored git config, with added defaults', async () => {
-    const spec = {}
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.git).toEqual({ repoUrl: 'test-repo', branch: 'main', email: 'pipeline@cluster.local' })
-  })
-
-  it('should return the same spec object (mutates in place)', async () => {
-    const spec = { existing: 'value' }
-    const result = await attachGitConfig(spec)
-    expect(result).toBe(spec)
-  })
-
-  it('should preserve existing otomi keys outside of git', async () => {
-    const spec = { otomi: { adminPassword: 'secret', git: { repoUrl: 'old' } } }
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.adminPassword).toBe('secret')
-    expect((spec as any).otomi.git.repoUrl).toBe('test-repo')
-  })
-
-  it('should preserve current values in test mode', async () => {
-    process.env.NODE_ENV = 'test'
-    const spec = { otomi: { adminPassword: 'secret', git: { repoUrl: 'old' } } }
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.adminPassword).toBe('secret')
-    expect((spec as any).otomi.git.repoUrl).toBe('old')
-  })
-
-  it('should only set defaults in test mode', async () => {
-    process.env.NODE_ENV = 'test'
-    const spec = { otomi: { adminPassword: 'secret' } }
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.git).toEqual({
-      repoUrl: 'http://git-server.git-server.svc.cluster.local/otomi/values.git',
+  describe('attachClusterValues', () => {
+    const mockGitConfig: Record<string, any> = {
+      repoUrl: 'test-repo',
       branch: 'main',
       email: 'pipeline@cluster.local',
-      username: 'otomi-admin',
+      username: undefined,
+    }
+    let mockCluster: Record<string, any>
+    let deps: { loadToSpec: jest.Mock }
+
+    beforeEach(() => {
+      mockCluster = { name: 'demo', provider: 'linode' }
+      deps = {
+        loadToSpec: jest.fn(async (spec, fileMap: FileMap) => {
+          if (fileMap.kind === 'AplCluster') {
+            await Promise.resolve()
+            set(spec, 'cluster', mockCluster)
+          }
+        }),
+      }
+    })
+
+    afterEach(() => {
+      jest.clearAllMocks()
+    })
+
+    it('attaches the resolved endpoint and Git configuration to the loaded values', async () => {
+      resolveApiServerEndpoint.mockResolvedValue({ ips: ['172.233.54.96'], port: 8443 })
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual({
+        ...mockCluster,
+        apiServerIps: ['172.233.54.96'],
+        apiServerPort: 8443,
+      })
+      expect(values.otomi.git).toEqual(mockGitConfig)
+      expect(getGitCredentials).toHaveBeenCalledTimes(1)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).toHaveBeenCalledTimes(1)
+    })
+
+    it('attaches only git config if resolution finds no endpoint', async () => {
+      resolveApiServerEndpoint.mockResolvedValue(undefined)
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(mockCluster)
+      expect(values.otomi.git).toEqual(mockGitConfig)
+      expect(getGitCredentials).toHaveBeenCalledTimes(1)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).not.toHaveBeenCalled()
+    })
+
+    it('attaches only git config if when resolution fails', async () => {
+      resolveApiServerEndpoint.mockRejectedValue(new Error('unreachable'))
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(mockCluster)
+      expect(values.otomi.git).toEqual(mockGitConfig)
+      expect(getGitCredentials).toHaveBeenCalledTimes(1)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).not.toHaveBeenCalled()
+    })
+
+    it('keeps cluster values if resolution finds no endpoint', async () => {
+      resolveApiServerEndpoint.mockResolvedValue(undefined)
+      mockCluster = {
+        ...mockCluster,
+        apiServerIps: ['172.233.54.96'],
+        apiServerPort: 8443,
+      }
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(mockCluster)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).not.toHaveBeenCalled()
+    })
+
+    it('keeps cluster values if when resolution fails', async () => {
+      resolveApiServerEndpoint.mockRejectedValue(new Error('unreachable'))
+      mockCluster = {
+        ...mockCluster,
+        apiServerIps: ['172.233.54.96'],
+        apiServerPort: 8443,
+      }
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(mockCluster)
+      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
+      expect(writeValuesToFile).not.toHaveBeenCalled()
+    })
+
+    it('in test mode, preserves a loaded endpoint and defaults its missing port', async () => {
+      process.env.NODE_ENV = 'test'
+      mockCluster.apiServerIps = ['1.2.3.4']
+
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual({ ...mockCluster, apiServerPort: 6443 })
+      expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
+      expect(writeValuesToFile).not.toHaveBeenCalled()
+    })
+
+    it('in test mode, preserves a loaded endpoint and its configured port', async () => {
+      process.env.NODE_ENV = 'test'
+      mockCluster.apiServerIps = ['1.2.3.4']
+      mockCluster.apiServerPort = 1234
+
+      const values = await loadValues('/tmp/values', deps)
+
+      expect(values.cluster).toEqual(mockCluster)
+      expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
+      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
   })
 
-  it('should attach all fields returned by getGitCredentials', async () => {
-    getGitCredentials.mockResolvedValueOnce({
-      repoUrl: 'https://git.example.com',
-      username: 'admin',
-      branch: 'main',
+  describe('attachGitConfig', () => {
+    it('should set otomi.git from stored git config, with added defaults', async () => {
+      const spec = {}
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.git).toEqual({ repoUrl: 'test-repo', branch: 'main', email: 'pipeline@cluster.local' })
     })
-    const spec = {}
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.git).toEqual({
-      repoUrl: 'https://git.example.com',
-      username: 'admin',
-      branch: 'main',
-      email: 'pipeline@cluster.local',
-    })
-  })
 
-  it('should fall back to getOldGitCredentials if getGitCredentials is not available', async () => {
-    getGitCredentials.mockResolvedValueOnce(undefined)
-    getOldGitCredentials.mockResolvedValueOnce({
-      repoUrl: 'https://gitea.example.com',
-      username: 'admin',
-      branch: 'main',
+    it('should return the same spec object (mutates in place)', async () => {
+      const spec = { existing: 'value' }
+      const result = await attachGitConfig(spec)
+      expect(result).toBe(spec)
     })
-    const spec = {}
-    await attachGitConfig(spec)
-    expect((spec as any).otomi.git).toEqual({
-      repoUrl: 'https://gitea.example.com',
-      username: 'admin',
-      branch: 'main',
-      email: 'pipeline@cluster.local',
+
+    it('should preserve existing otomi keys outside of git', async () => {
+      const spec = { otomi: { adminPassword: 'secret', git: { repoUrl: 'old' } } }
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.adminPassword).toBe('secret')
+      expect((spec as any).otomi.git.repoUrl).toBe('test-repo')
+    })
+
+    it('should preserve current values in test mode', async () => {
+      process.env.NODE_ENV = 'test'
+      const spec = { otomi: { adminPassword: 'secret', git: { repoUrl: 'old' } } }
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.adminPassword).toBe('secret')
+      expect((spec as any).otomi.git.repoUrl).toBe('old')
+    })
+
+    it('should only set defaults in test mode', async () => {
+      process.env.NODE_ENV = 'test'
+      const spec = { otomi: { adminPassword: 'secret' } }
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.git).toEqual({
+        repoUrl: 'http://git-server.git-server.svc.cluster.local/otomi/values.git',
+        branch: 'main',
+        email: 'pipeline@cluster.local',
+        username: 'otomi-admin',
+      })
+    })
+
+    it('should attach all fields returned by getGitCredentials', async () => {
+      getGitCredentials.mockResolvedValueOnce({
+        repoUrl: 'https://git.example.com',
+        username: 'admin',
+        branch: 'main',
+      })
+      const spec = {}
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.git).toEqual({
+        repoUrl: 'https://git.example.com',
+        username: 'admin',
+        branch: 'main',
+        email: 'pipeline@cluster.local',
+      })
+    })
+
+    it('should fall back to getOldGitCredentials if getGitCredentials is not available', async () => {
+      getGitCredentials.mockResolvedValueOnce(undefined)
+      getOldGitCredentials.mockResolvedValueOnce({
+        repoUrl: 'https://gitea.example.com',
+        username: 'admin',
+        branch: 'main',
+      })
+      const spec = {}
+      await attachGitConfig(spec)
+      expect((spec as any).otomi.git).toEqual({
+        repoUrl: 'https://gitea.example.com',
+        username: 'admin',
+        branch: 'main',
+        email: 'pipeline@cluster.local',
+      })
     })
   })
 })

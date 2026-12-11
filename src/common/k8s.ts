@@ -21,7 +21,7 @@ import {
 } from '@kubernetes/client-node'
 import retry, { Options } from 'async-retry'
 import { X509Certificate } from 'crypto'
-import { isEqual, map, mapValues } from 'lodash'
+import { get, isEqual, map, mapValues, set } from 'lodash'
 import { Writable } from 'stream'
 import { parse } from 'yaml'
 import { $ } from 'zx'
@@ -100,6 +100,61 @@ export const k8s = {
     versionClient = k8s.kc().makeApiClient(VersionApi)
     return versionClient
   },
+}
+
+export const resolveApiServerEndpoint = async (
+  deps = { discovery: k8s.discovery },
+): Promise<{ ips: string[]; port: number } | undefined> => {
+  const slices = await deps.discovery().listNamespacedEndpointSlice({
+    namespace: 'default',
+    labelSelector: 'kubernetes.io/service-name=kubernetes',
+  })
+  const ips = new Set<string>()
+  let port: number | undefined
+  for (const slice of slices.items) {
+    port ??= slice.ports?.[0]?.port
+    for (const endpoint of slice.endpoints ?? []) {
+      if (endpoint.conditions?.ready === false) continue
+      const address = endpoint.addresses?.[0]
+      if (address) ips.add(address)
+    }
+  }
+  if (!ips.size || !port) return undefined
+  return { ips: [...ips].sort(), port }
+}
+
+export const ensureApiServerEndpoint = async (
+  values: Record<string, any>,
+  deps: { resolveApiServerEndpoint: typeof resolveApiServerEndpoint },
+  d: OtomiDebugger,
+): Promise<boolean> => {
+  const apiServerIps = get(values, 'cluster.apiServerIps')
+  const apiServerPort = get(values, 'cluster.apiServerPort')
+  if (Array.isArray(apiServerIps) && apiServerIps.length) {
+    if (!apiServerPort) set(values, 'cluster.apiServerPort', 6443)
+  }
+  if (process.env.NODE_ENV === 'test') {
+    // In test mode, keep static values
+    return false
+  }
+
+  let endpoint: { ips: string[]; port: number } | undefined
+  try {
+    endpoint = await deps.resolveApiServerEndpoint()
+  } catch (error) {
+    d.error(`Failed to resolve kube-apiserver endpoint: ${(error as Error).message}`)
+  }
+  if (endpoint) {
+    if (!isEqual(endpoint.ips, apiServerIps) || endpoint.port !== apiServerPort) {
+      d.info('Updating kube-apiserver endpoint in values: ', endpoint)
+      set(values, 'cluster.apiServerIps', endpoint.ips)
+      set(values, 'cluster.apiServerPort', endpoint.port)
+      return true
+    }
+  } else {
+    d.warn('Could not resolve kube-apiserver endpoint. Keeping last-known values if applicable.')
+  }
+  return false
 }
 
 export const getK8sSecret = async (

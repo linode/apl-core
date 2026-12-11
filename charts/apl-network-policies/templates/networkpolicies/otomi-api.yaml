@@ -14,28 +14,163 @@ spec:
       app.kubernetes.io/name: otomi-api
   policyTypes:
     - Ingress
+    - Egress
   ingress:
     - ports:
-        # Allow ingress to api endpoint
+        {{- /* Allow ingress to api endpoint */}}
         - protocol: TCP
           port: 8080
-        # Allow ingress to api endpoint for health checks
+        {{- /* Allow ingress to api endpoint for health checks */}}
         - protocol: TCP
           port: 9000
       from:
-        # Allow access from public ingress gateway
+        {{- /* Allow access from public ingress gateway */}}
         {{- with .Values.ingressGatewaySelectors }}
         {{- . | toYaml | nindent 8 }}
         {{- end }}
-        # Allow monitoring access for metrics scraping
+        {{- /* Allow monitoring access for metrics scraping */}}
         - namespaceSelector:
             matchLabels:
               name: monitoring
           podSelector:
             matchLabels:
               app.kubernetes.io/instance: po-prometheus
-        # Allow access from other otomi components
+        {{- /* Allow access from other otomi components */}}
         - namespaceSelector:
             matchLabels:
               name: otomi
+  egress:
+    {{- if and .Values.otomiApi.apiServerIps .Values.otomiApi.apiServerResolvedPort }}
+    {{- /* Kubernetes API server.
+    The Service's ClusterIP does not work here: CNIs enforce egress post-DNAT
+    against the real backends, resolved by the operator. An HA
+    control plane can have more than one, so all of them are allowed. */}}
+    - to:
+        {{- range .Values.otomiApi.apiServerIps }}
+        - ipBlock:
+            cidr: {{ . }}{{ if contains ":" . }}/128{{ else }}/32{{ end }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.otomiApi.apiServerResolvedPort }}
+    {{- end }}
+    {{- /* Namespace-only: DNS pod labels (kube-dns/CoreDNS) differ across providers. */}}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+    {{- /* Istio gateway public endpoints (Dex, Keycloak etc) */}}
+    {{- with .Values.ingressGatewaySelectors }}
+    - to:
+        {{- . | toYaml | nindent 8 }}
+      ports:
+        - port: 443
+          protocol: TCP
+    {{- end }}
+    {{- /* Istio mTLS */}}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+          podSelector:
+            matchLabels:
+              app: istiod
+      ports:
+        - protocol: TCP
+          port: 15012
+    {{- if .Values.otomiApi.giteaEnabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gitea
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gitea
+      ports:
+        - protocol: TCP
+          port: 3000
+    {{- end }}
+    {{- if .Values.otomiApi.gitServerEnabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: git-server
+          podSelector:
+            matchLabels:
+              app: git-server
+      ports:
+        - protocol: TCP
+          port: 80
+    {{- end }}
+    {{- if .Values.otomiApi.dexEnabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dex
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: dex
+      ports:
+        - protocol: TCP
+          port: 5557
+    {{- end }}
+    {{- /* Utility endpoint for removing Harbor users */}}
+    {{- if .Values.otomiApi.harborEnabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: harbor
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: harbor
+      ports:
+        - protocol: TCP
+          port: 8080
+    {{- end }}
+    {{- /* SSRF: blocks user-supplied repo URLs from reaching internal/cloud-metadata addresses. */}}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- range .Values.otomiApi.blockedEgressCidrsV4 }}
+              - {{ . }}
+              {{- end }}
+        - ipBlock:
+            cidr: ::/0
+            except:
+              {{- range .Values.otomiApi.blockedEgressCidrsV6 }}
+              - {{ . }}
+              {{- end }}
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 22
+{{- if .Values.otomiApi.apiCiliumEntities }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: otomi-api-allow-kube-apiserver
+  namespace: otomi
+  labels:
+    {{- include "apl-network-policies.labels" . | nindent 4 }}
+    app: otomi-api
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: otomi-api
+  egress:
+    - toEntities:
+        {{- toYaml .Values.otomiApi.apiCiliumEntities | nindent 8 }}
+      toPorts:
+        - ports:
+            - port: {{ .Values.otomiApi.apiServerResolvedPort | default 6443 | quote }}
+              protocol: TCP
 {{- end }}
+{{- end }}{{/* if .Values.netpols.otomiApi */}}
