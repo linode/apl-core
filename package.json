@@ -70,7 +70,7 @@
     "@typescript-eslint/parser": "8.74.0",
     "@vercel/ncc": "0.45.0",
     "adr-log": "2.2.0",
-    "commitizen": "4.3.2",
+    "commitizen": "6.0.0",
     "cspell": "10.7.0",
     "cz-conventional-changelog": "3.3.0",
     "eslint": "10.16.0",
