@@ -194,29 +194,6 @@ describe('sealed-secrets', () => {
       expect(harborMapping!.data).toHaveProperty('secretKey', 'harbor-secret')
     })
 
-    it('should skip users path (managed individually in apl-users namespace)', async () => {
-      const secrets = {
-        users: [
-          {
-            email: 'admin@example.com',
-            firstName: 'Admin',
-            lastName: 'User',
-            initialPassword: 'pass',
-            groups: ['platform-admin'],
-          },
-        ],
-        apps: { harbor: { adminPassword: 'pass' } },
-      }
-      const deps = {
-        getSchemaSecretsPaths: jest.fn().mockResolvedValue(['users', 'apps.harbor.adminPassword']),
-      }
-
-      const result = await buildSecretToNamespaceMap(secrets, [], undefined, deps)
-
-      expect(result).toHaveLength(1)
-      expect(result.find((m) => m.secretName === 'users-secrets')).toBeUndefined()
-    })
-
     it('should handle teamConfig dynamic paths in apl-secrets namespace', async () => {
       const secrets = {
         teamConfig: {

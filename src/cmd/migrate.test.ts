@@ -186,34 +186,40 @@ describe('processDeletionEntry', () => {
 
   it('should unset the path in values', () => {
     const values: any = { apps: { myApp: { key: 'value' } }, other: 'data' }
-    processDeletionEntry('apps.myApp', values, deps)
+    processDeletionEntry('apps.myApp', values, false, deps)
     expect(values.apps.myApp).toBeUndefined()
     expect(values.other).toBe('data')
   })
 
   it('should delete app files when entry matches apps.<name>', () => {
     const values: any = { apps: { myApp: {} } }
-    processDeletionEntry('apps.myApp', values, deps)
+    processDeletionEntry('apps.myApp', values, false, deps)
     expect(mockDeleteFile).toHaveBeenCalledTimes(1)
-    expect(mockDeleteFile).toHaveBeenCalledWith('env/apps/myApp.yaml')
+    expect(mockDeleteFile).toHaveBeenCalledWith('env/apps/myApp.yaml', false)
   })
 
   it('should delete database files when entry matches databases.<name>', () => {
     const values: any = { databases: { myDb: {} } }
-    processDeletionEntry('databases.myDb', values, deps)
+    processDeletionEntry('databases.myDb', values, false, deps)
     expect(values.databases.myDb).toBeUndefined()
-    expect(mockDeleteFile).toHaveBeenCalledWith('env/databases/myDb.yaml')
+    expect(mockDeleteFile).toHaveBeenCalledWith('env/databases/myDb.yaml', false)
+  })
+
+  it('should pass dryRun to the file deletion', () => {
+    const values: any = { databases: { myDb: {} } }
+    processDeletionEntry('databases.myDb', values, true, deps)
+    expect(mockDeleteFile).toHaveBeenCalledWith('env/databases/myDb.yaml', true)
   })
 
   it('should not delete files when entry does not match apps.<name>', () => {
     const values: any = { some: { path: 'value' } }
-    processDeletionEntry('some.path', values, deps)
+    processDeletionEntry('some.path', values, false, deps)
     expect(mockDeleteFile).not.toHaveBeenCalled()
   })
 
   it('should not delete files when entry is a nested app path', () => {
     const values: any = { apps: { myApp: { nested: 'value' } } }
-    processDeletionEntry('apps.myApp.nested', values, deps)
+    processDeletionEntry('apps.myApp.nested', values, false, deps)
     expect(mockDeleteFile).not.toHaveBeenCalled()
   })
 })

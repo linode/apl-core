@@ -70,13 +70,18 @@ export const deleteFile = (
   }
 }
 
-export const processDeletionEntry = (entry: string, values: Record<string, any>, deps = { deleteFile }): void => {
+export const processDeletionEntry = (
+  entry: string,
+  values: Record<string, any>,
+  dryRun = false,
+  deps = { deleteFile },
+): void => {
   unsetAtPath(entry, values)
   // Whole apps and databases each live in their own file.
   const fileMatch = entry.match(/^(apps|databases)\.([^.\s]+)$/)
   if (fileMatch) {
     const [, dir, name] = fileMatch
-    deps.deleteFile(`env/${dir}/${name}.yaml`)
+    deps.deleteFile(`env/${dir}/${name}.yaml`, dryRun)
   }
 }
 
@@ -848,12 +853,12 @@ export const applyChanges = async (
       await customFunction(values)
     }
 
-    c.deletions?.forEach((entry) => processDeletionEntry(entry, values))
+    c.deletions?.forEach((entry) => processDeletionEntry(entry, values, dryRun))
     // Lastly we remove files
     for (const change of changes) {
       change.fileDeletions?.forEach((entry) => {
         const paths = unparsePaths(entry, values)
-        paths.forEach((path) => deleteFile(path))
+        paths.forEach((path) => deleteFile(path, dryRun))
       })
     }
 
