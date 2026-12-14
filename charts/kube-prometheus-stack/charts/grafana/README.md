@@ -4,6 +4,7 @@ The leading tool for querying and visualizing time series and metrics.
 
 ## Source Code
 
+* <https://github.com/grafana-community/helm-charts>
 * <https://github.com/grafana/grafana>
 
 ## Requirements
@@ -46,6 +47,32 @@ See the [changelog](https://grafana-community.github.io/helm-charts/changelog/?c
 
 A major chart version change (like v1.2.3 -> v2.0.0) indicates that there is an
 incompatible breaking change needing manual actions.
+
+### To 15.0.0
+
+The sidecars no longer receive the Grafana admin credentials as `REQ_USERNAME`/`REQ_PASSWORD`,
+and no longer get `REQ_URL`. k8s-sidecar sent these credentials with every request, including
+downloads of `*.url` keys from watched ConfigMaps and Secrets, so anyone who could create such a
+resource in a watched namespace could obtain them. Grafana is now reloaded by
+`files/sidecar-reload.py` through the sidecar's `SCRIPT` hook, which receives the credentials as
+`GRAFANA_API_USERNAME`/`GRAFANA_API_PASSWORD`.
+
+- Setting `REQ_USERNAME`, `REQ_PASSWORD` or their `_FILE` variants in `sidecar.<type>.env` or
+  `sidecar.<type>.envValueFrom` now fails the render. Use `GRAFANA_API_USERNAME` and
+  `GRAFANA_API_PASSWORD` instead.
+- A custom `sidecar.<type>.script` still runs before the reload, but no longer sees
+  `REQ_USERNAME`/`REQ_PASSWORD`. With `skipReload: true`, the sidecars get no credentials at all.
+- `*.url` keys are now downloaded without credentials.
+
+### To 14.6.0
+
+The default liveness probe calls `/healthz` instead of `/api/health`. `/api/health` returns 503
+while the database is unreachable or the apiserver is still starting, so a database outage
+failed the liveness probe on every replica and the kubelet restarted them all. `/healthz` only
+checks that the web server is up. The readiness probe still calls `/api/health`, so a pod that
+cannot reach the database still stops receiving traffic.
+
+To keep the previous behavior, set `livenessProbe.httpGet.path: /api/health`.
 
 ### To 14.4.0
 
@@ -476,7 +503,7 @@ admin credentials. Each key may contain one or more YAML or JSON documents.
 - Without persistence, the repositories are re-created whenever the pod starts.
 
 The admin credentials are taken from `admin.existingSecret` or the chart generated secret. If the admin user is set via
-`env`, pass `REQ_USERNAME` and `REQ_PASSWORD` with `sidecar.repositories.envValueFrom`.
+`env`, pass `GRAFANA_API_USERNAME` and `GRAFANA_API_PASSWORD` with `sidecar.repositories.envValueFrom`.
 Repositories of other organizations can be provisioned by setting `sidecar.repositories.apiNamespace` to `org-<id>`.
 
 Example values:
@@ -609,6 +636,14 @@ start with an empty database. When the database survives pod restarts
 - The sidecars (`sidecar.dashboards`, `sidecar.datasources`, `sidecar.alerts`, ...) call
   the Grafana reload API with the user and password from the same Secret. Once the Secret
   and the database disagree, these calls fail with `401 Unauthorized`.
+- The credentials are never passed to k8s-sidecar itself (`REQ_USERNAME`/`REQ_PASSWORD`),
+  because k8s-sidecar sends them with every request, including downloads of `*.url` keys
+  from watched ConfigMaps and Secrets. The chart reloads Grafana with `files/sidecar-reload.py`
+  through the sidecar's `SCRIPT` hook instead, and only this script receives the credentials as
+  `GRAFANA_API_USERNAME`/`GRAFANA_API_PASSWORD`. A script set in `sidecar.<type>.script` runs
+  before the reload. If the admin user is set via `env`, pass `GRAFANA_API_USERNAME` and
+  `GRAFANA_API_PASSWORD` with `sidecar.<type>.envValueFrom` (or `sidecar.<type>.env` for
+  sidecars without `envValueFrom`).
 - When neither `adminPassword` nor `admin.existingSecret` is set, the chart generates a
   random password and uses `lookup` to keep it across upgrades. Tools that render the chart
   with `helm template`, where `lookup` returns nothing (for example Argo CD), get a new
@@ -718,6 +753,31 @@ grafana.ini:
 
   alerting:
     enabled: false
+```
+
+### High Availability with the embedded NATS bus
+
+Grafana 13.4 and later can run an embedded NATS server in each pod so that several replicas sharing one external MySQL or PostgreSQL database notify each other of changes.
+This needs Grafana 13.4 or later: older versions bind the cluster port to loopback only, so the pods can't connect to each other.
+The pods find each other through the database and connect to each other's pod IP on the NATS cluster port (`[nats] cluster_port`, `6222` by default), so no extra Service is needed.
+
+When `networkPolicy.enabled` is true, set `networkPolicy.natsCluster.enabled: true` so that the NetworkPolicy also lets the Grafana pods of the release reach each other on the cluster port. Without it, the pods start but cannot connect to each other, and each one only sees its own changes until clients list again. This rule allows sources matching the release's pod selector in the same namespace; other NetworkPolicies may allow additional sources.
+The rule uses `networkPolicy.natsCluster.port`, `6222` by default. If you change `[nats] cluster_port` in `grafana.ini`, set `networkPolicy.natsCluster.port` to the same number.
+
+```yaml
+replicas: 3
+
+grafana.ini:
+  database:
+    type: postgres
+    # ...
+  nats:
+    enabled: true
+
+networkPolicy:
+  enabled: true
+  natsCluster:
+    enabled: true
 ```
 
 ### Installing plugins
