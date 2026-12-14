@@ -58,10 +58,6 @@ releases:
     labels:
       pkg: loki
     <<: *raw
-  - name: rabbitmq
-    installed: {{ $a | get "rabbitmq.enabled" }}
-    namespace: rabbitmq
-    <<: *default
   - name: tekton-pipelines
     installed: {{ $a | get "tekton.enabled" }}
     namespace: tekton-pipelines

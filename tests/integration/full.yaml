@@ -57,8 +57,6 @@ apps:
     enabled: true
   redis-shared:
     enabled: false
-  rabbitmq:
-    enabled: true
   trivy:
     enabled: true
   kyverno:
