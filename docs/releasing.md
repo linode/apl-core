@@ -187,6 +187,7 @@ git push
 # versions.yaml (example)
 api: v5.7.0
 console: v5.5.0
+consoleLogin: v5.5.0
 tasks: v4.4.0
 tools: v4.0.0
 aplCharts: v1.6.0
