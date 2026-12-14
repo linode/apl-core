@@ -255,9 +255,9 @@ _internal_defaults_do_not_set:
     # Default hub for Istio images.
     # Releases are published to docker hub under 'istio' project.
     # Dev builds from prow are on registry.istio.io/testing.
-    hub: registry.istio.io/release
+    hub: docker.io/istio
     # Default tag for Istio images.
-    tag: 1.30.8
+    tag: 1.30.9
     # Variant of the image to use.
     # Currently supported are: [debug, distroless]
     variant: ""
@@ -430,6 +430,11 @@ _internal_defaults_do_not_set:
     # CSR clients such as the Istio Agent and ingress gateways can use this to specify the CA endpoint.
     # If not set explicitly, default to the Istio discovery address.
     caAddress: ""
+
+    # Select a custom name for istiod's CA root cert. When set, this is used as the
+    # ConfigMap name, and as the suffix of the ClusterTrustBundle name
+    # (istio.io:istiod-ca:<trustBundleName>).
+    trustBundleName: ""
 
     # Enable control of remote clusters.
     externalIstiod: false
