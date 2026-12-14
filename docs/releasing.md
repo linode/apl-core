@@ -5,6 +5,7 @@ This guide covers how a new version of APL is released: cutting release branches
 - [Overview](#overview)
 - [Repositories and workflows](#repositories-and-workflows)
 - [Release types](#release-types)
+- [How versions are determined](#how-versions-are-determined)
 - [The full release flow](#the-full-release-flow)
   - [1. Cut the release branches](#1-cut-the-release-branches)
   - [2. Release the component repositories](#2-release-the-component-repositories)
@@ -12,8 +13,10 @@ This guide covers how a new version of APL is released: cutting release branches
   - [4. Create an apl-core release candidate](#4-create-an-apl-core-release-candidate)
   - [5. Ship fixes to the release branch](#5-ship-fixes-to-the-release-branch)
   - [6. Publish the stable release](#6-publish-the-stable-release)
+  - [7. Complete the release notes](#7-complete-the-release-notes)
 - [Patch releases after GA](#patch-releases-after-ga)
-- [Known issues and gotchas](#known-issues-and-gotchas)
+- [Running the workflows from the GitHub CLI](#running-the-workflows-from-the-github-cli)
+- [Known issues](#known-issues)
 - [Future improvements](#future-improvements)
 
 ## Overview
@@ -49,11 +52,11 @@ All workflows live under **Repository → Actions** and run with **Run workflow*
 
 ### Common workflow inputs
 
-| Input                 | Meaning                                                                                                                                                                       |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Use workflow from** | The branch the workflow runs against. For cutting, this is usually `main`. For creating a release, pick the `releases/vX.Y` branch.                                           |
-| **Version bump type** | `major` or `minor` when cutting a branch. The Tools/TTY workflows also offer `patch`.                                                                                         |
-| **Pre-release**       | apl-core / Tools / TTY only. `true` creates an RC tag (`vX.Y.Z-rc.N`). `false` strips the RC suffix and creates the stable tag (`vX.Y.Z`).                                    |
+| Input                 | Meaning                                                                                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Use workflow from** | The branch the workflow runs against. For cutting, this is usually `main`. For creating a release, pick the `releases/vX.Y` branch.                                                    |
+| **Version bump type** | `major` or `minor` when cutting a branch. The Tools/TTY workflows also offer `patch`.                                                                                                  |
+| **Pre-release**       | apl-core / Tools / TTY only. `true` creates an RC tag (`vX.Y.Z-rc.N`). `false` strips the RC suffix and creates the stable tag (`vX.Y.Z`).                                             |
 | **Dry run**           | Runs every step without writing anything: no branch push, tag, GitHub release, Docker image or Helm chart. **Defaults to `true`**, so remember to clear the checkbox for the real run. |
 
 > **Tip:** Always do a dry run first and check the logs to confirm the branch or tag name the workflow _would_ create. Then run it again without dry run.
@@ -85,6 +88,27 @@ Bug fixes on an existing release branch. **No new branch is cut.**
 - Merge the fix to `main`, cherry-pick it into the existing `releases/vX.Y` branch, and run the release workflow on that branch.
 - For component repositories, `Release Software` on a release branch that is already tagged produces the next patch version automatically (for example `releases/v5.7` with `v5.7.0` → `v5.7.1`).
 - See [Patch releases after GA](#patch-releases-after-ga) for the step-by-step.
+
+## How versions are determined
+
+**Git tags are the source of truth for versions.** `package.json` stays at `0.0.0`. The release workflows work out the version from the existing tags and pass it to the build through the Dockerfile `VERSION` build argument.
+
+Each `releases/vX.Y` branch is created once and is never recreated. It holds every RC, the stable release, and all later patch releases for that major/minor series.
+
+- **Cutting a branch:** the workflow finds the highest stable tag, applies the bump type you chose, and creates the branch. It does not create a tag or publish anything.
+- **RC (Pre-release checked):** the workflow takes the highest RC tag on the branch and adds one to it. If the branch has no tags yet, it works out the version from the branch name and starts at `rc.1`.
+- **Stable (Pre-release unchecked):** the workflow removes the RC suffix from the highest RC tag.
+- **`main` and feature branches:** images are tagged with the branch name, and `VERSION` is set to the next minor version.
+
+| Event                             | Result          |
+| --------------------------------- | --------------- |
+| Cut a minor branch after `v6.0.0` | `releases/v6.1` |
+| First RC on `releases/v6.1`       | `v6.1.0-rc.1`   |
+| Next RC                           | `v6.1.0-rc.2`   |
+| Stable release                    | `v6.1.0`        |
+| First patch RC                    | `v6.1.1-rc.1`   |
+| Stable patch release              | `v6.1.1`        |
+| `main` or feature branch          | `v6.2.0`        |
 
 ## The full release flow
 
@@ -225,6 +249,20 @@ Once an RC is approved:
 
 The workflow publishes the GitHub release, Docker image and Helm chart, and posts a release notification to Slack.
 
+### 7. Complete the release notes
+
+The workflow generates the **What has changed** section of the GitHub release automatically. Edit the release on GitHub and add the rest by hand:
+
+1. **Summary:** a short description of the highlights of the release. Call out any breaking changes.
+2. **App table:** render the table of updated apps and paste the output into the release notes:
+
+   ```bash
+   cd ci && npm run render-chart-version-changes -- <old-tag> <new-tag>
+   # for example: npm run render-chart-version-changes -- v6.5.1 v6.6.0
+   ```
+
+3. **Internal component release notes:** add an `# Internal component release notes` section with links to the apl-api, apl-console and apl-tasks release notes, if those were released.
+
 ## Patch releases after GA
 
 Use this to ship fixes for a release that is already out, for example `v6.6.0` → `v6.6.1`.
@@ -236,6 +274,26 @@ Use this to ship fixes for a release that is already out, for example `v6.6.0` �
    2. Bump the changed component versions in `versions.yaml` (`chore: versions`) and push.
    3. Run **Release create from branch** with **Pre-release** checked to create an RC for the patch, for example `v6.6.1-rc.1`, and test it.
    4. Run **Release create from branch** with **Pre-release** unchecked to publish `v6.6.1`.
+4. **Complete the release notes** as described in [step 7](#7-complete-the-release-notes).
+
+## Running the workflows from the GitHub CLI
+
+Every workflow can also be started with `gh workflow run` instead of the web UI. `--ref` is the branch to run the workflow from (**Use workflow from** in the UI). The examples below are for apl-core.
+
+```bash
+# Cut a minor release branch from main (dry run first)
+gh workflow run release-cut-branch.yml --ref main -f bump_type=minor -f dry_run=true
+gh workflow run release-cut-branch.yml --ref main -f bump_type=minor -f dry_run=false
+
+# Create an RC on releases/v6.6 (dry run first)
+gh workflow run release-create-from-branch.yml --ref releases/v6.6 -f is_prerelease=true -f dry_run=true
+gh workflow run release-create-from-branch.yml --ref releases/v6.6 -f is_prerelease=true -f dry_run=false
+
+# Publish the stable release from the latest RC
+gh workflow run release-create-from-branch.yml --ref releases/v6.6 -f is_prerelease=false -f dry_run=false
+```
+
+Check the result of a run with `gh run list --workflow <file>` and `gh run view <run-id> --log`.
 
 ## Known issues
 
