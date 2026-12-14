@@ -57,7 +57,7 @@ All workflows live under **Repository → Actions** and run with **Run workflow*
 | **Use workflow from** | The branch the workflow runs against. For cutting, this is usually `main`. For creating a release, pick the `releases/vX.Y` branch.                                                    |
 | **Version bump type** | `major` or `minor` when cutting a branch. The Tools/TTY workflows also offer `patch`.                                                                                                  |
 | **Pre-release**       | apl-core / Tools / TTY only. `true` creates an RC tag (`vX.Y.Z-rc.N`). `false` strips the RC suffix and creates the stable tag (`vX.Y.Z`).                                             |
-| **Dry run**           | Runs every step without writing anything: no branch push, tag, GitHub release, Docker image or Helm chart. **Defaults to `true`**, so remember to clear the checkbox for the real run. |
+| **Dry run**           | Skips publishing branches, tags, GitHub releases, Docker images and Helm charts. Defaults to `true` in apl-core's workflows, but to `false` in the component workflows. **Explicitly check it for every dry run**, then clear it for the real run. |
 
 > **Tip:** Always do a dry run first and check the logs to confirm the branch or tag name the workflow _would_ create. Then run it again without dry run.
 
