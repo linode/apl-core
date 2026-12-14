@@ -42,24 +42,24 @@ dependencies:
     repository: https://helm.goharbor.io
   - name: base
     alias: istio-base
-    version: 1.30.8
+    version: 1.30.9
     repository: https://istio-release.storage.googleapis.com/charts
   - name: cni
     alias: istio-cni
-    version: 1.30.8
+    version: 1.30.9
     repository: https://istio-release.storage.googleapis.com/charts
   - name: gateway
     alias: istio-gateway
-    version: 1.30.8
+    version: 1.30.9
     repository: https://istio-release.storage.googleapis.com/charts
   - name: istiod
-    version: 1.30.8
+    version: 1.30.9
     repository: https://istio-release.storage.googleapis.com/charts
   - name: reloader
     version: 2.2.21
     repository: https://stakater.github.io/stakater-charts
   - name: ztunnel
-    version: 1.30.8
+    version: 1.30.9
     repository: https://istio-release.storage.googleapis.com/charts
   - name: keycloakx
     alias: keycloak
