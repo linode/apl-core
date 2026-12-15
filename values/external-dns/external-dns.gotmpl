@@ -48,13 +48,16 @@ provider:
   webhook:
     {{- if hasKey $dns.provider "akamai" }}
     image:
-      # TODO: Add ORCS image repository
-      repository: ghcr.io/pixibixi/external-dns-akamai-webhook
-      tag: "0.7.0"
+      {{- with $v.otomi.linodeLkeImageRepository }}
+      repository: "{{ . }}/docker/linode/external-dns-akamai-edgedns-webhook"
+      {{- else }}
+      repository: docker.io/linode/external-dns-akamai-edgedns-webhook
+      {{- end }}
+      tag: "0.1.0-rc.4"
       pullPolicy: IfNotPresent
 
     env:
-      - name: AKAMAI_SERVICECONSUMERDOMAIN
+      - name: AKAMAI_HOST
         value: {{ $dns.provider.akamai.host | quote }}
       - name: AKAMAI_CLIENT_TOKEN
         valueFrom:
@@ -74,10 +77,9 @@ provider:
 
     args:
       {{- range $dns | get "domainFilters" list }}
-      - --domain-filter={{ . }}
+      - --zone={{ . }}
       {{- end }}
-      - --zones-cache-duration=5m
-      - --log-format=json
+      - --dry-run=false
 
     {{- else if hasKey $dns.provider "digitalocean" }}
     image:
