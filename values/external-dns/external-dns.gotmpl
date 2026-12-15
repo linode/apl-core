@@ -2,6 +2,7 @@
 {{- $externalDns := $v.apps | get "external-dns" }}
 {{- $dns := $v | get "dns" dict }}
 {{- $isWebhookProvider := or (hasKey $dns.provider "akamai") (hasKey $dns.provider "digitalocean") }}
+{{- $extraArgs := list "--enable-legacy-annotation-prefix" }}
 sources:
 - gateway-httproute
 - gateway-tlsroute
@@ -37,10 +38,8 @@ image:
   repository: "{{ $v.otomi.linodeLkeImageRepository }}/k8s/external-dns/external-dns"
 {{- end }}
 
-extraArgs:
-- --enable-legacy-annotation-prefix
 {{- range $dns | get "zoneIdFilters" list }}
-- --zone-id-filter={{ . }}
+{{- $extraArgs = append $extraArgs (print "--zone-id-filter=" .) }}
 {{- end }}
 
 {{- if $isWebhookProvider }}
@@ -191,8 +190,7 @@ env:
       key: AWS_SECRET_ACCESS_KEY
 {{- end }}
 {{- with $dns.provider.aws | get "role" nil }}
-extraArgs:
-- --aws-assume-role={{ . }}
+{{- $extraArgs = append $extraArgs (print "--aws-assume-role=" .) }}
 {{- end }}
 {{- end }}
 
@@ -289,3 +287,5 @@ deploymentStrategy:
   type: RollingUpdate
 
 nodeSelector: {{- toYaml $v.otomi.nodeSelector | nindent 2 }}
+
+extraArgs: {{- toYaml $extraArgs | nindent 2 }}
