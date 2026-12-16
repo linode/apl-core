@@ -73,7 +73,7 @@ Get instant access to the following pre-configured Kubernetes Apps:
 
 - [Istio](https://github.com/istio/istio): The service mesh framework with end-to-end transit encryption.
 - [Argo CD](https://github.com/argoproj/argo-cd): Declarative Continuous Deployment.
-- [Keycloak](https://github.com/keycloak/keycloak): Identity and access management for modern applications and services.
+- [Dex](https://github.com/dexidp/dex): OpenID Connect identity provider and broker for single sign-on.
 - [Cert-manager](https://github.com/cert-manager/cert-manager) - Bring your own wildcard certificate or request one from Let's Encrypt.
 - [ExternalDNS](https://github.com/kubernetes-sigs/external-dns): Synchronize exposed ingresses with DNS providers.
 - [Tekton Pipeline](https://github.com/tektoncd/pipeline): K8s-style resources for declaring CI/CD pipelines.
