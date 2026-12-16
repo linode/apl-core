@@ -6,11 +6,7 @@ import { mkdir, readdir, readFile, writeFile } from 'fs/promises'
 import { cloneDeep, get, unset } from 'lodash'
 import { pki } from 'node-forge'
 import { join } from 'path'
-import {
-  PLATFORM_ADMIN_CREDENTIALS_NAMESPACE,
-  PLATFORM_ADMIN_CREDENTIALS_SECRET,
-  SEALED_SECRETS_NAMESPACE,
-} from 'src/common/constants'
+import { SEALED_SECRETS_NAMESPACE } from 'src/common/constants'
 import { terminal } from 'src/common/debug'
 import { env } from 'src/common/envalid'
 import { b64enc, ensureNamespaceExists, getK8sSecret, k8s } from 'src/common/k8s'
@@ -516,99 +512,6 @@ export const restartSealedSecretsController = async (deps = { terminal }): Promi
     await new Promise((resolve) => setTimeout(resolve, env.SEALED_SECRETS_INTERVAL_MS))
   }
   d.warn('Rollout status check timed out')
-}
-
-/**
- * Create individual SealedSecret manifests for each user in the apl-users namespace.
- * Each user gets their own SealedSecret with all fields encrypted.
- */
-export const createUserSealedSecretManifests = async (
-  users: any[],
-  pem: string,
-  deps = { encryptSecretItem, terminal },
-): Promise<SealedSecretManifest[]> => {
-  const d = deps.terminal(`common:${cmdName}:createUserSealedSecretManifests`)
-  const namespace = 'apl-users'
-  const manifests: SealedSecretManifest[] = []
-
-  for (const user of users) {
-    const userId = user.name || user.id
-    if (!userId) {
-      d.warn('Skipping user without id/name')
-      continue
-    }
-
-    const data: Record<string, string> = {
-      email: user.email || '',
-      firstName: user.firstName || '',
-      lastName: user.lastName || '',
-      initialPassword: user.initialPassword || '',
-      isPlatformAdmin: String(user.isPlatformAdmin ?? false),
-      isTeamAdmin: String(user.isTeamAdmin ?? false),
-      teams: JSON.stringify(user.teams || []),
-    }
-
-    const encryptedData: Record<string, string> = {}
-    for (const [key, value] of Object.entries(data)) {
-      encryptedData[key] = await deps.encryptSecretItem(pem, namespace, value)
-    }
-
-    manifests.push({
-      apiVersion: 'bitnami.com/v1alpha1',
-      kind: 'SealedSecret',
-      metadata: {
-        annotations: { 'sealedsecrets.bitnami.com/namespace-wide': 'true' },
-        name: userId,
-        namespace,
-      },
-      spec: {
-        encryptedData,
-        template: {
-          immutable: false,
-          metadata: { name: userId, namespace },
-          type: 'kubernetes.io/opaque',
-        },
-      },
-    })
-  }
-
-  d.info(`Created ${manifests.length} individual user SealedSecret manifests`)
-  return manifests
-}
-
-export const PLATFORM_ADMIN_SEALED_SECRET_NAME = 'platform-admin'
-
-export const createPlatformAdminSealedSecret = async (
-  deps = {
-    getK8sSecret,
-    getOrCreateSealedSecretsPem,
-    createUserSealedSecretManifests,
-    writeSealedSecretManifests,
-    terminal,
-  },
-): Promise<void> => {
-  const d = deps.terminal(`common:${cmdName}:createPlatformAdminSealedSecret`)
-
-  const credentials = await deps.getK8sSecret(PLATFORM_ADMIN_CREDENTIALS_SECRET, PLATFORM_ADMIN_CREDENTIALS_NAMESPACE)
-  if (!credentials?.username || !credentials?.password) {
-    throw new Error(`${PLATFORM_ADMIN_CREDENTIALS_SECRET} secret not ready yet`)
-  }
-
-  const platformAdmin = {
-    name: PLATFORM_ADMIN_SEALED_SECRET_NAME,
-    email: credentials.username,
-    firstName: 'platform',
-    lastName: 'admin',
-    isPlatformAdmin: true,
-    isTeamAdmin: false,
-    teams: [],
-    initialPassword: credentials.password,
-  }
-
-  const pem = await deps.getOrCreateSealedSecretsPem()
-  const manifests = await deps.createUserSealedSecretManifests([platformAdmin], pem)
-  await deps.writeSealedSecretManifests(manifests, env.ENV_DIR)
-  d.info(`Created platform-admin SealedSecret from ${PLATFORM_ADMIN_CREDENTIALS_SECRET}`)
 }
 
 /**
