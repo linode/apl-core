@@ -1,7 +1,6 @@
 {{- $v := .Values }}
 {{- $c := $v.apps }}
 {{- $h := $c.harbor }}
-{{- $k := $c.keycloak }}
 {{- $harborRepo := printf "harbor.%s" $v.cluster.domainSuffix }}
 {{- $teamNamespaces := list }}
 {{- range $teamId, $team := $v.teamConfig }}
@@ -50,7 +49,7 @@ resources:
       oidcAutoOnboard: "{{ $h.oidcAutoOnboard }}"
       oidcUserClaim: {{ $h.oidcUserClaim }}
       oidcGroupsClaim: groups
-      oidcName: {{ $v.otomi.oidc.authenticationLayer }}
+      oidcName: dex
       oidcScope: {{ join " " $v._derived.oidcScopes }}
       oidcVerifyCert: '{{ not $v._derived.untrustedCA }}'
       teamNamespaces: {{ $teamNamespaces | toJson }}
