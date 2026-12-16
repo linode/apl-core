@@ -15,6 +15,8 @@ We restrict Gitea in two layers.
 
 Both are needed. The NetworkPolicy cannot tell a webhook from other Gitea traffic, so alone it would still let a webhook reach the database. The allow-list does not cover everything that runs in the pod.
 
+Gitea does not check the address behind an allowed name. A `ValidatingAdmissionPolicy` therefore refuses Services named `el-gitea-webhook-*` with type `ExternalName`. Without it, a team could point such a name to localhost in the Gitea pod, where a NetworkPolicy does not apply.
+
 The egress policy is separate from `gitea-platform-policy`, which selects every pod in the namespace. The database and backup pods need the Kubernetes API, whose address differs per provider.
 
 ## Considered Options

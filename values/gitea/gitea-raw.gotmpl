@@ -97,6 +97,35 @@ resources:
           key: smtp-secrets
           property: auth_password
 {{- end }}
+# Gitea allows webhooks to these Services by name only. An ExternalName could point such a name to localhost in the Gitea pod.
+- apiVersion: admissionregistration.k8s.io/v1
+  kind: ValidatingAdmissionPolicy
+  metadata:
+    name: protect-gitea-webhook-services
+  spec:
+    failurePolicy: Fail
+    matchConstraints:
+      resourceRules:
+        - apiGroups:
+            - ""
+          apiVersions:
+            - v1
+          operations:
+            - CREATE
+            - UPDATE
+          resources:
+            - services
+    validations:
+      - expression: "!object.metadata.name.startsWith('el-gitea-webhook-') || object.spec.type != 'ExternalName'"
+        message: Services named el-gitea-webhook-* cannot be of type ExternalName.
+- apiVersion: admissionregistration.k8s.io/v1
+  kind: ValidatingAdmissionPolicyBinding
+  metadata:
+    name: protect-gitea-webhook-services
+  spec:
+    policyName: protect-gitea-webhook-services
+    validationActions:
+      - Deny
 {{- if ne $v.cluster.provider "custom" }}
 # Application backup resources
 - apiVersion: v1
