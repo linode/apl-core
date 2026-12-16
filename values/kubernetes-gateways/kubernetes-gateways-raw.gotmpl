@@ -20,7 +20,6 @@ resources:
             - operation:
                 hosts:
                   - {{ $v._derived.giteaDomain }}
-                  - {{ $v._derived.keycloakDomain }}
                 paths:
                   - /metrics
   - apiVersion: gateway.networking.k8s.io/v1
