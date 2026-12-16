@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-APL Core (App Platform for Linode) is a Kubernetes platform that integrates 30+ cloud-native applications (Istio, Argo CD, Keycloak, Tekton, Harbor, etc.) into a cohesive, multi-tenant PaaS. The codebase is a hybrid of TypeScript (CLI/operators), Helm charts, Helmfile manifests, and Go templates.
+APL Core (App Platform for Linode) is a Kubernetes platform that integrates 30+ cloud-native applications (Istio, Argo CD, Dex, Tekton, Harbor, etc.) into a cohesive, multi-tenant PaaS. The codebase is a hybrid of TypeScript (CLI/operators), Helm charts, Helmfile manifests, and Go templates.
 
 **Core Architecture:** User configuration (`env/` directory) → Helmfile bases → Helmfile releases → Helm charts → Kubernetes manifests
 
@@ -130,7 +130,7 @@ The `binzx/otomi` script wraps all commands in Docker by default:
 - **Helmfile labels:** Use `-l name=myapp` to select specific releases (not `-l app=myapp`)
 - **Raw values override:** Use `apps.{name}._rawValues` to override chart values not in schema (use sparingly)
 - **YAML anchors:** Search for `&anchorname` to find anchor definitions when you see `<<: *anchorname`
-- **Keycloak integration:** Use `_derived.oidcBaseUrl`, `apps.keycloak.idp.clientID/clientSecret` for SSO
+- **Dex integration:** Use `_derived.oidcBaseUrl`, `_derived.oidcClientID` for SSO; get the client secret via ExternalSecret (`_derived.oidcClientSecretKey`)
 - **Untrusted CA:** Check `_derived.untrustedCA` to conditionally disable cert verification
 
 ## Debugging Tips

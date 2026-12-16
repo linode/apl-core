@@ -67,12 +67,10 @@ gitOps:
 
 tlsSecretName: {{ $v._derived.tlsSecretName }}
 giteaDomain: {{ $v._derived.giteaDomain }}
-keycloakDomain: {{ $v._derived.keycloakDomain }}
 authDomain: {{ $v._derived.authDomain }}
 harborDomain: {{ $v._derived.harborDomain }}
 
 sso:
-  masterRealm: {{ $v._derived.oidcBaseUrl }}
   logoutUri: "/oauth2/sign_out?rd={{ $logoutRedirectParam | urlquery }}"
   issuer: "{{ $v._derived.oidcBaseUrl }}"
   jwksUri: "{{ $v._derived.oidcJwksUrl }}"
