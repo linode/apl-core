@@ -12,14 +12,13 @@ netpols:
   # The linode DNS-01 solver webhook only exists when linode is the DNS provider.
   certManagerWebhookLinode: {{ and ($cm.networkPolicies.enabled) (hasKey $dnsProvider "linode") }}
   loki: {{ and $a.loki.enabled $a.loki.networkPolicies.enabled }}
-  dex: {{ and $a.dex.enabled $a.dex.networkPolicies.enabled }}
+  dex: {{ $a.dex.networkPolicies.enabled }}
   reloader: {{ and $a.reloader.enabled $a.reloader.networkPolicies.enabled }}
 
 # otomi-api-specific egress policy configuration
 otomiApi:
   giteaEnabled: {{ $a.gitea.enabled }}
   gitServerEnabled: {{ $a | get "git-server.enabled" }}
-  dexEnabled: {{ $a.dex.enabled }}
 
 
   # Real (post-DNAT) kube-apiserver port(s), in addition to 443. LKE uses 6443;

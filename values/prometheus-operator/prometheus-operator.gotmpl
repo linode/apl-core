@@ -1,6 +1,5 @@
 {{- $v := .Values }}
 {{- $apps := $v.apps }}
-{{- $k := $apps.keycloak }}
 {{- $a := $apps | get "alertmanager" }}
 {{- $g := $apps | get "grafana" }}
 {{- $p := $apps | get "prometheus" }}
@@ -8,7 +7,6 @@
 {{- $receivers := $v.alerts.receivers }}
 {{- $hasReceivers := not (has "none" $receivers) }}
 
-{{- $hasKeycloak := $k.enabled }}
 {{- $domain := ($v.cluster | get "domainSuffix" nil) }}
 {{- $alertmanagerDomain := printf "alertmanager.%s" $domain }}
 {{- $prometheusDomain := printf "prometheus.%s" $domain }}
@@ -213,10 +211,6 @@ additionalPrometheusRules:
   {{- if $v.platformBackups.database.harbor.enabled }}
   - name: harbor-db-backup
     {{- readFile "rules/harbor-db-backup.yaml" | nindent 4 }}
-  {{- end }}
-  {{- if and $v.platformBackups.database.keycloak.enabled $v.apps.keycloak.enabled }}
-  - name: keycloak-db-backup
-    {{- readFile "rules/keycloak-db-backup.yaml" | nindent 4 }}
   {{- end }}
   {{- if (and $pr.enabled $v.otomi.linodeLkeImageRepository) }}
   - name: orcs-compliance
