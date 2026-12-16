@@ -8,13 +8,6 @@ otomi:
 apps:
   metrics-server:
     enabled: true
-users:
-  - email: team-member@local.host
-    firstName: team-member
-    lastName: localhost
-    isPlatformAdmin: false
-    isTeamAdmin: false
-    teams: ['demo']
 teamConfig:
   alpha:
     settings: {}
