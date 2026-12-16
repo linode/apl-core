@@ -1,6 +1,6 @@
 # Gitea webhook and egress restrictions
 
-- Status: proposed
+- Status: accepted
 
 ## Context and Problem Statement
 
