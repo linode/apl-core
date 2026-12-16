@@ -6,7 +6,6 @@ import {
   buildSecretToNamespaceMap,
   createSealedSecretManifest,
   createSealedSecretsKeySecret,
-  createUserSealedSecretManifests,
   generateSealedSecretsKeyPair,
   getPemFromCertificate,
   restartSealedSecretsController,
@@ -193,29 +192,6 @@ describe('sealed-secrets', () => {
       expect(harborMapping!.namespace).toBe('apl-secrets')
       expect(harborMapping!.data).toHaveProperty('adminPassword', 'harbor-pass')
       expect(harborMapping!.data).toHaveProperty('secretKey', 'harbor-secret')
-    })
-
-    it('should skip users path (managed individually in apl-users namespace)', async () => {
-      const secrets = {
-        users: [
-          {
-            email: 'admin@example.com',
-            firstName: 'Admin',
-            lastName: 'User',
-            initialPassword: 'pass',
-            groups: ['platform-admin'],
-          },
-        ],
-        apps: { harbor: { adminPassword: 'pass' } },
-      }
-      const deps = {
-        getSchemaSecretsPaths: jest.fn().mockResolvedValue(['users', 'apps.harbor.adminPassword']),
-      }
-
-      const result = await buildSecretToNamespaceMap(secrets, [], undefined, deps)
-
-      expect(result).toHaveLength(1)
-      expect(result.find((m) => m.secretName === 'users-secrets')).toBeUndefined()
     })
 
     it('should handle teamConfig dynamic paths in apl-secrets namespace', async () => {
@@ -430,7 +406,6 @@ describe('sealed-secrets', () => {
         buildSecretToNamespaceMap: jest.fn().mockResolvedValue([mockMapping]),
         createSealedSecretManifest: jest.fn().mockResolvedValue(mockManifest),
         writeSealedSecretManifests: jest.fn(),
-        createUserSealedSecretManifests: jest.fn().mockResolvedValue([]),
         encryptSecretItem: jest.fn().mockResolvedValue('encrypted'),
       }
 
@@ -462,7 +437,6 @@ describe('sealed-secrets', () => {
         buildSecretToNamespaceMap: jest.fn().mockResolvedValue([mockMapping]),
         createSealedSecretManifest: jest.fn().mockResolvedValue({}),
         writeSealedSecretManifests: jest.fn(),
-        createUserSealedSecretManifests: jest.fn().mockResolvedValue([]),
         encryptSecretItem: jest.fn(),
       }
 
@@ -494,7 +468,6 @@ describe('sealed-secrets', () => {
         buildSecretToNamespaceMap: jest.fn().mockResolvedValue([]),
         createSealedSecretManifest: jest.fn(),
         writeSealedSecretManifests: jest.fn(),
-        createUserSealedSecretManifests: jest.fn().mockResolvedValue([]),
         encryptSecretItem: jest.fn(),
       }
 
@@ -611,36 +584,6 @@ describe('sealed-secrets', () => {
       await restartSealedSecretsController({ terminal })
 
       expect(mockK8s.app().patchNamespacedDeployment).toHaveBeenCalled()
-    })
-  })
-
-  describe('createUserSealedSecretManifests', () => {
-    it('should create individual SealedSecret for each user', async () => {
-      const users = [
-        { name: 'user1', email: 'user1@test.com', firstName: 'User', lastName: 'One', initialPassword: 'pass1' },
-        { name: 'user2', email: 'user2@test.com', firstName: 'User', lastName: 'Two', initialPassword: 'pass2' },
-      ]
-
-      const manifests = await createUserSealedSecretManifests(users, 'pem-data', {
-        encryptSecretItem: jest.fn().mockResolvedValue('encrypted'),
-        terminal,
-      })
-
-      expect(manifests).toHaveLength(2)
-      expect(manifests[0].metadata.name).toBe('user1')
-      expect(manifests[0].metadata.namespace).toBe('apl-users')
-      expect(manifests[1].metadata.name).toBe('user2')
-    })
-
-    it('should skip users without id/name', async () => {
-      const users = [{ email: 'noname@test.com' }]
-
-      const manifests = await createUserSealedSecretManifests(users, 'pem-data', {
-        encryptSecretItem: jest.fn().mockResolvedValue('encrypted'),
-        terminal,
-      })
-
-      expect(manifests).toHaveLength(0)
     })
   })
 })
