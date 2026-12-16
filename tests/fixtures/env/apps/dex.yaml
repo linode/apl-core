@@ -3,7 +3,6 @@ metadata:
     name: dex
 spec:
     _rawValues: {}
-    enabled: true
     idp:
         clientID: otomi
     replicas: 1

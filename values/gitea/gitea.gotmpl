@@ -1,6 +1,5 @@
 {{- $v := .Values }}
 {{- $g := $v.apps.gitea }}
-{{- $k := $v.apps.keycloak }}
 {{- $giteaDomain := printf "gitea.%s" $v.cluster.domainSuffix }}
 {{- $cm := $v.apps | get "cert-manager" }}
 {{- $gdb := $v.databases.gitea }}
@@ -74,7 +73,7 @@ gitea:
       {{/*Disabled so that when an user with the same username is created in gitea, it will not be linked to another account*/}}
       ACCOUNT_LINKING: disabled
       OPENID_CONNECT_SCOPES: {{ join " " $v._derived.oidcScopes }}
-      USERNAME: {{ eq $v.otomi.oidc.authenticationLayer "dex" | ternary "email" "nickname" }}
+      USERNAME: email
     repository:
       DEFAULT_BRANCH: main
     service:
