@@ -4,6 +4,9 @@
   "required": [
     "policy"
   ],
+  "required": [
+    "policy"
+  ],
   "properties": {
     "affinity": {
       "description": "Affinity settings for `Pod` [scheduling](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/). If an explicit label selector is not provided for pod affinity or pod anti-affinity one will be created from the pod selector labels.",
