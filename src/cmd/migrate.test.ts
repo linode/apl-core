@@ -186,27 +186,40 @@ describe('processDeletionEntry', () => {
 
   it('should unset the path in values', () => {
     const values: any = { apps: { myApp: { key: 'value' } }, other: 'data' }
-    processDeletionEntry('apps.myApp', values, deps)
+    processDeletionEntry('apps.myApp', values, false, deps)
     expect(values.apps.myApp).toBeUndefined()
     expect(values.other).toBe('data')
   })
 
   it('should delete app files when entry matches apps.<name>', () => {
     const values: any = { apps: { myApp: {} } }
-    processDeletionEntry('apps.myApp', values, deps)
+    processDeletionEntry('apps.myApp', values, false, deps)
     expect(mockDeleteFile).toHaveBeenCalledTimes(1)
-    expect(mockDeleteFile).toHaveBeenCalledWith('env/apps/myApp.yaml')
+    expect(mockDeleteFile).toHaveBeenCalledWith('env/apps/myApp.yaml', false)
+  })
+
+  it('should delete database files when entry matches databases.<name>', () => {
+    const values: any = { databases: { myDb: {} } }
+    processDeletionEntry('databases.myDb', values, false, deps)
+    expect(values.databases.myDb).toBeUndefined()
+    expect(mockDeleteFile).toHaveBeenCalledWith('env/databases/myDb.yaml', false)
+  })
+
+  it('should pass dryRun to the file deletion', () => {
+    const values: any = { databases: { myDb: {} } }
+    processDeletionEntry('databases.myDb', values, true, deps)
+    expect(mockDeleteFile).toHaveBeenCalledWith('env/databases/myDb.yaml', true)
   })
 
   it('should not delete files when entry does not match apps.<name>', () => {
     const values: any = { some: { path: 'value' } }
-    processDeletionEntry('some.path', values, deps)
+    processDeletionEntry('some.path', values, false, deps)
     expect(mockDeleteFile).not.toHaveBeenCalled()
   })
 
   it('should not delete files when entry is a nested app path', () => {
     const values: any = { apps: { myApp: { nested: 'value' } } }
-    processDeletionEntry('apps.myApp.nested', values, deps)
+    processDeletionEntry('apps.myApp.nested', values, false, deps)
     expect(mockDeleteFile).not.toHaveBeenCalled()
   })
 })
@@ -226,12 +239,10 @@ describe('preservePvcStorageClassInRawValues', () => {
       databases: {
         gitea: {},
         harbor: {},
-        keycloak: {},
       },
       apps: {
         gitea: { _rawValues: {} },
         harbor: { _rawValues: {} },
-        keycloak: { _rawValues: {} },
         prometheus: { _rawValues: {} },
         'kubeflow-pipelines': { _rawValues: {} },
         'git-server': { _rawValues: {} },
@@ -258,9 +269,6 @@ describe('preservePvcStorageClassInRawValues', () => {
         'harbor/cnpg.io/cluster=harbor-otomi-db,cnpg.io/pvcRole=PG_DATA': [
           { metadata: { labels: { 'cnpg.io/pvcRole': 'PG_DATA' } }, spec: { storageClassName: 'legacy-sc' } },
         ],
-        'keycloak/cnpg.io/cluster=keycloak-db,cnpg.io/pvcRole=PG_DATA': [
-          { metadata: { labels: { 'cnpg.io/pvcRole': 'PG_DATA' } }, spec: { storageClassName: 'legacy-sc' } },
-        ],
         'monitoring/operator.prometheus.io/name=po-prometheus': [{ spec: { storageClassName: 'legacy-sc' } }],
       }
       return bySelector[`${namespace}/${labelSelector}`] || []
@@ -275,7 +283,6 @@ describe('preservePvcStorageClassInRawValues', () => {
     expect(values.apps.harbor._rawValues?.persistence?.persistentVolumeClaim?.redis?.storageClass).toBe('legacy-sc')
     expect(values.apps.harbor._rawValues?.persistence?.persistentVolumeClaim?.trivy?.storageClass).toBe('legacy-sc')
     expect(values.databases.harbor?.storageClass).toBe('legacy-sc')
-    expect(values.databases.keycloak?.storageClass).toBe('legacy-sc')
     expect(values.apps['kubeflow-pipelines']._rawValues?.mysql?.storage?.storageClass).toBe('legacy-sc')
     expect(
       values.apps.prometheus._rawValues?.prometheus?.prometheusSpec?.storageSpec?.volumeClaimTemplate?.spec
@@ -289,12 +296,10 @@ describe('preservePvcStorageClassInRawValues', () => {
       databases: {
         gitea: {},
         harbor: {},
-        keycloak: {},
       },
       apps: {
         gitea: { _rawValues: {} },
         harbor: { _rawValues: {} },
-        keycloak: { _rawValues: {} },
         prometheus: { _rawValues: {} },
         'kubeflow-pipelines': { _rawValues: {} },
         'git-server': { _rawValues: {} },
@@ -309,12 +314,10 @@ describe('preservePvcStorageClassInRawValues', () => {
     expect(values.apps['git-server']._rawValues).toEqual({})
     expect(values.apps.gitea._rawValues).toEqual({})
     expect(values.apps.harbor._rawValues).toEqual({})
-    expect(values.apps.keycloak._rawValues).toEqual({})
     expect(values.apps['kubeflow-pipelines']._rawValues).toEqual({})
     expect(values.apps.prometheus._rawValues).toEqual({})
     expect(values.databases.gitea).toEqual({})
     expect(values.databases.harbor).toEqual({})
-    expect(values.databases.keycloak).toEqual({})
   })
 
   it('should keep existing databases.storageClass overrides', async () => {
@@ -323,7 +326,6 @@ describe('preservePvcStorageClassInRawValues', () => {
       databases: {
         gitea: { storageClass: 'preset-db-sc' },
         harbor: { storageClass: 'preset-db-sc' },
-        keycloak: { storageClass: 'preset-db-sc' },
       },
     }
 
@@ -335,9 +337,6 @@ describe('preservePvcStorageClassInRawValues', () => {
         'harbor/cnpg.io/cluster=harbor-otomi-db,cnpg.io/pvcRole=PG_DATA': [
           { metadata: { labels: { 'cnpg.io/pvcRole': 'PG_DATA' } }, spec: { storageClassName: 'legacy-sc' } },
         ],
-        'keycloak/cnpg.io/cluster=keycloak-db,cnpg.io/pvcRole=PG_DATA': [
-          { metadata: { labels: { 'cnpg.io/pvcRole': 'PG_DATA' } }, spec: { storageClassName: 'legacy-sc' } },
-        ],
       }
       return bySelector[`${namespace}/${labelSelector}`] || []
     })
@@ -346,6 +345,5 @@ describe('preservePvcStorageClassInRawValues', () => {
 
     expect(values.databases.gitea.storageClass).toBe('preset-db-sc')
     expect(values.databases.harbor.storageClass).toBe('preset-db-sc')
-    expect(values.databases.keycloak.storageClass).toBe('preset-db-sc')
   })
 })

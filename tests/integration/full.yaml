@@ -30,11 +30,6 @@ apps:
       image:
         repository: docker.io/linode/apl-tasks
         imagePullPolicy: Always
-  apl-keycloak-operator:
-    _rawValues:
-      image:
-        repository: docker.io/linode/apl-tasks
-        imagePullPolicy: Always
   apl-operator:
     _rawValues:
       image:

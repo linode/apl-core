@@ -1,5 +1,4 @@
 {{- $v := .Values }}
-{{- $k := $v.apps.keycloak }}
 {{- $oauth2 := $v.apps | get "oauth2-proxy" }}
 {{- $escapedDomain := $v.cluster.domainSuffix | replace "." "\\." }}
 {{- $consoleUrl := printf "https://console.%s" $v.cluster.domainSuffix }}
