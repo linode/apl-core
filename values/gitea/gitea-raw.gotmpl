@@ -115,6 +115,10 @@ resources:
             - UPDATE
           resources:
             - services
+    matchConditions:
+      # Let a Service that is being deleted finish, so a finalizer removal is not refused.
+      - name: exclude-deleting
+        expression: "!has(object.metadata.deletionTimestamp) || object.spec != oldObject.spec"
     validations:
       - expression: "!object.metadata.name.startsWith('el-gitea-webhook-') || object.spec.type != 'ExternalName'"
         message: Services named el-gitea-webhook-* cannot be of type ExternalName.

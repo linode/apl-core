@@ -4,7 +4,7 @@
 
 ## Context and Problem Statement
 
-A user who can manage a Gitea repository can add a webhook with any URL, and Gitea sends the request from inside the cluster. Gitea ran with `ALLOWED_HOST_LIST: "*"` and had no egress policy, so a webhook could reach internal services and the cloud metadata address (SSRF, AKAMBB-483).
+A user who can manage a Gitea repository can add a webhook with any URL, and Gitea sends the request from inside the cluster. Gitea ran with `ALLOWED_HOST_LIST: "*"` and had no egress policy, so a webhook could reach internal services and the cloud metadata address (SSRF).
 
 ## Decision
 
@@ -15,7 +15,7 @@ We restrict Gitea in two layers.
 
 Both are needed. The NetworkPolicy cannot tell a webhook from other Gitea traffic, so alone it would still let a webhook reach the database. The allow-list does not cover everything that runs in the pod.
 
-Gitea does not check the address behind an allowed name. A `ValidatingAdmissionPolicy` therefore refuses Services named `el-gitea-webhook-*` with type `ExternalName`. Without it, a team could point such a name to localhost in the Gitea pod, where a NetworkPolicy does not apply.
+Gitea checks the IP it dials, but the Istio sidecar then picks the final destination from the request Host header. A team that can redirect an allowed name to localhost in the Gitea pod would reach ports there, such as the Envoy admin port, that a NetworkPolicy cannot isolate. Two things block the ways a team could do this: a `ValidatingAdmissionPolicy` refuses Services named `el-gitea-webhook-*` with type `ExternalName`, and the team ArgoCD project blocks `ServiceEntry` and `WorkloadEntry`, next to the `VirtualService`, `Sidecar`, `Gateway`, `Endpoints` and `EndpointSlice` kinds it already blocked.
 
 The egress policy is separate from `gitea-platform-policy`, which selects every pod in the namespace. The database and backup pods need the Kubernetes API, whose address differs per provider.
 
@@ -27,7 +27,8 @@ The egress policy is separate from `gitea-platform-policy`, which selects every 
 
 ## Consequences
 
-- After an upgrade, existing webhooks to other internal addresses stop working, and so does Gitea traffic to public ports other than 443, such as `http://` migrations or a mail server set through `_rawValues`.
-- To allow another internal webhook target, an admin must extend `ALLOWED_HOST_LIST` through `apps.gitea._rawValues` and add a NetworkPolicy for the Gitea pod in `env/manifests/namespaces/gitea`.
+- After an upgrade, existing webhooks to other internal addresses stop working, and so does Gitea traffic to public ports other than 443, such as `http://` webhooks, `http://` migrations, or a mail server set through `_rawValues`.
+- To allow another internal webhook target, an admin must extend `ALLOWED_HOST_LIST` through `apps.gitea._rawValues` and add a NetworkPolicy for the Gitea pod in `env/manifests/namespaces/gitea`. The `_rawValues` entry replaces the whole list, so the two default entries must be repeated. For another public port, only the extra NetworkPolicy is needed.
+- Teams can no longer create `ServiceEntry` or `WorkloadEntry` through their own ArgoCD gitops. Team egress is still set through the platform, which renders these in the `team-ns` chart under a separate ArgoCD project.
 - Webhooks can still reach platform services through their public hostnames, as any internet user can.
 - The egress policy uses the blocked ranges under `otomiApi` in `values/apl-network-policies/apl-network-policies.gotmpl`. Removing them there would open all internal addresses on port 443.
