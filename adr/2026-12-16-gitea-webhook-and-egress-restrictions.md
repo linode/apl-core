@@ -1,0 +1,31 @@
+# Gitea webhook and egress restrictions
+
+- Status: proposed
+
+## Context and Problem Statement
+
+A user who can manage a Gitea repository can add a webhook with any URL, and Gitea sends the request from inside the cluster. Gitea ran with `ALLOWED_HOST_LIST: "*"` and had no egress policy, so a webhook could reach internal services and the cloud metadata address (SSRF, AKAMBB-483).
+
+## Decision
+
+We restrict Gitea in two layers.
+
+- **The allow-list decides where webhooks may go.** `ALLOWED_HOST_LIST` is `external,el-gitea-webhook-*.team-*.svc.cluster.local`: public addresses and the Tekton event listeners that trigger builds. Gitea checks the resolved IP, so a public name that points to a private address is refused.
+- **A NetworkPolicy limits what the Gitea pod can reach at all.** It allows DNS, istiod, the platform gateway, the Gitea database, Valkey, Tekton event listeners, and public addresses on ports 443 and 53. It follows the existing `apps.gitea.networkPolicies.enabled` switch.
+
+Both are needed. The NetworkPolicy cannot tell a webhook from other Gitea traffic, so alone it would still let a webhook reach the database. The allow-list does not cover everything that runs in the pod.
+
+The egress policy is separate from `gitea-platform-policy`, which selects every pod in the namespace. The database and backup pods need the Kubernetes API, whose address differs per provider.
+
+## Considered Options
+
+- **Only `external`,** the default of Gitea. Not chosen, because it blocks the Tekton event listeners.
+- **Only Tekton.** Not chosen, because it breaks webhooks to public services such as Slack.
+- **Egress rules for the whole namespace.** Not chosen. They need the Kubernetes API address, and the database and backup pods do not send webhooks.
+
+## Consequences
+
+- After an upgrade, existing webhooks to other internal addresses stop working, and so does Gitea traffic to public ports other than 443, such as `http://` migrations or a mail server set through `_rawValues`.
+- To allow another internal webhook target, an admin must extend `ALLOWED_HOST_LIST` through `apps.gitea._rawValues` and add a NetworkPolicy for the Gitea pod in `env/manifests/namespaces/gitea`.
+- Webhooks can still reach platform services through their public hostnames, as any internet user can.
+- The egress policy uses the blocked ranges under `otomiApi` in `values/apl-network-policies/apl-network-policies.gotmpl`. Removing them there would open all internal addresses on port 443.
