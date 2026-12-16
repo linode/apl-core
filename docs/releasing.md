@@ -21,11 +21,11 @@ This guide covers how a new version of APL is released: cutting release branches
 
 ## Overview
 
-A release is made up of three stages:
+A release is made up of three stages that is handled by different workflows:
 
-1. **Cut**: create a `releases/vX.Y` branch in each repository. This freezes the scope of the release.
-2. **Release candidate (RC)**: tag the component repositories, pin their versions in apl-core, and tag apl-core as `vX.Y.Z-rc.N`. Test it. When fixes are needed, cherry-pick them from `main` into the release branch and run the release workflow again.
-3. **Stable release**: once an RC is approved, tag apl-core as `vX.Y.Z` with no RC suffix.
+1. **Cut**: Handled by: `Release cut branch`. Creates a `releases/vX.Y` branch in each repository. This freezes the scope of the release.
+2. **Release candidate (RC)**: Handled by: `Release Software`. Tags the component repositories, pins their versions in apl-core, and tag apl-core as `vX.Y.Z-rc.N`. Test it. When fixes are needed, cherry-pick them from `main` into the release branch and run the release workflow again.
+3. **Stable release**: Handled by: `Release create from branch`. Once an RC is approved, tag apl-core as `vX.Y.Z` with no RC suffix.
 
 ```text
 main ──●──────●──────●───────────────●──────▶
@@ -40,23 +40,23 @@ releases/vX.Y ──●── rc.1 ───────────────
 
 All workflows live under **Repository → Actions** and run with **Run workflow**. The workflow names currently differ between repositories:
 
-| Repository  | Cut branch                         | Create release                                    |
-| ----------- | ---------------------------------- | ------------------------------------------------- |
-| apl-core    | `Release cut branch`               | `Release create from branch`                      |
-| apl-api     | `Release cut branch`               | `Release Software`                                |
-| apl-console | `Release cut branch`               | `Release Software`                                |
-| apl-tasks   | `Release cut branch`               | `Release Software`                                |
-| apl-charts  | Manual: create the branch yourself | `Release Software`                                |
-| apl-tools   | n/a, no release branch             | apl-core → `Release Tools base image from branch` |
-| apl-tty     | n/a, no release branch             | apl-core → `Release TTY from branch`              |
+| Repository                                           | Cut branch                                                                                             | Create release                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| [apl-core](https://github.com/linode/apl-core)       | [`Release cut branch`](https://github.com/linode/apl-core/actions/workflows/release-cut-branch.yml)    | [`Release create from branch`](https://github.com/linode/apl-core/actions/workflows/release-create-from-branch.yml)               |
+| [apl-api](https://github.com/linode/apl-api)         | [`Release cut branch`](https://github.com/linode/apl-api/actions/workflows/cut-release-branch.yml)     | [`Release create from branch`](https://github.com/linode/apl-api/actions/workflows/release-software.yml)                          |
+| [apl-console](https://github.com/linode/apl-console) | [`Release cut branch`](https://github.com/linode/apl-console/actions/workflows/cut-release-branch.yml) | [`Release create from branch`](https://github.com/linode/apl-console/actions/workflows/release-software.yml)                      |
+| [apl-tasks](https://github.com/linode/apl-tasks)     | [`Release cut branch`](https://github.com/linode/apl-tasks/actions/workflows/cut-release-branch.yml)   | [`Release create from branch`](https://github.com/linode/apl-tasks/actions/workflows/release-software.yml)                        |
+| [apl-charts](https://github.com/linode/apl-charts)   | Manual: create the branch yourself                                                                     | [`Release Software`](https://github.com/linode/apl-charts/actions/workflows/release-software.yml)                                 |
+| [apl-tools](https://github.com/linode/apl-core)      | n/a, no release branch                                                                                 | apl-core → [`Release Tools base image from branch`](https://github.com/linode/apl-core/actions/workflows/release-tools-image.yml) |
+| [apl-tty](https://github.com/linode/apl-core)        | n/a, no release branch                                                                                 | apl-core → [`Release TTY from branch`](https://github.com/linode/apl-core/actions/workflows/release-tty-image.yml)                |
 
 ### Common workflow inputs
 
-| Input                 | Meaning                                                                                                                                                                                |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Use workflow from** | The branch the workflow runs against. For cutting, this is usually `main`. For creating a release, pick the `releases/vX.Y` branch.                                                    |
-| **Version bump type** | `major` or `minor` when cutting a branch. The Tools/TTY workflows also offer `patch`.                                                                                                  |
-| **Pre-release**       | apl-core / Tools / TTY only. `true` creates an RC tag (`vX.Y.Z-rc.N`). `false` strips the RC suffix and creates the stable tag (`vX.Y.Z`).                                             |
+| Input                 | Meaning                                                                                                                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Use workflow from** | The branch the workflow runs against. For cutting, this is usually `main`. For creating a release, pick the `releases/vX.Y` branch.                                                                                                                |
+| **Version bump type** | `major` or `minor` when cutting a branch. The Tools/TTY workflows also offer `patch`.                                                                                                                                                              |
+| **Pre-release**       | apl-core / Tools / TTY only. `true` creates an RC tag (`vX.Y.Z-rc.N`). `false` strips the RC suffix and creates the stable tag (`vX.Y.Z`).                                                                                                         |
 | **Dry run**           | Skips publishing branches, tags, GitHub releases, Docker images and Helm charts. Defaults to `true` in apl-core's workflows, but to `false` in the component workflows. **Explicitly check it for every dry run**, then clear it for the real run. |
 
 > **Tip:** Always do a dry run first and check the logs to confirm the branch or tag name the workflow _would_ create. Then run it again without dry run.
@@ -301,8 +301,3 @@ Check the result of a run with `gh run list --workflow <file>` and `gh run view 
 - **Cherry-pick order matters.** Always cherry-pick oldest first, in the order the PRs were merged to `main`, to avoid conflicts and missing dependencies between commits.
 - **`versions.yaml` must be fully pinned** on the release branch. Any `main` entry fails the semver check.
 - **apl-tools and apl-tty** have no release branches of their own. Release them from apl-core's Actions tab.
-
-## Future improvements
-
-- **Consistent workflow names:** apl-core uses `Release create from branch` and the other repositories use `Release Software`. They should share one name.
-- **apl-charts cut-branch workflow:** apl-charts should get a `Release cut branch` workflow like the other repositories, so the branch no longer has to be created by hand.
