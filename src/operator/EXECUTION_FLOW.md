@@ -553,7 +553,7 @@ problem.
 | Name                         | Namespace    | Purpose               | Fields                     |
 | ---------------------------- | ------------ | --------------------- | -------------------------- |
 | `gitea-credentials`          | apl-operator | Git repository access | GIT_USERNAME, GIT_PASSWORD |
-| `platform-admin-initial-credentials` | keycloak     | Platform admin access | username, password         |
+| `platform-admin-initial-credentials` | apl-secrets  | Platform admin access | username, password         |
 | `deployment-passwords`       | otomi        | All generated secrets | (various)                  |
 
 ## Apply Trigger Comparison
