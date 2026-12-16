@@ -35,7 +35,7 @@ otomi:
   # hasExternalDNS: false
 
   ## Set hasExternalIDP to true,when you bring your own IDP such as Azure AD.
-  ## When set to false Keycloak will become the IDP.
+  ## When set to false Dex uses only local users.
   ## When set to true, also fill in the 'oidc:' settings below.
   # hasExternalIDP: false
 
@@ -96,17 +96,11 @@ otomi:
 #       apiSecret: ''
 #       email: ''
 #       proxied: # true|false (default is true)
-# Bring your own IDP, or leave commented out to use keycloak as IDP
+# Bring your own IDP, or leave commented out to use only local Dex users
 # oidc:
 #   clientID: ''
 #   clientSecret: ''
 #   issuer: ''
-#   # IDP group id used to identify global admin
-#   platformAdminGroupID: ''
-#   # IDP group id used to identify all teams admin
-#   allTeamsAdminGroupID: ''
-#   # IDP group id used to identify team admin
-#   teamAdminGroupID: ''
 
 ## Cleanup configuration
 cleanup:
