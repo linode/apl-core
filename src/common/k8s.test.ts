@@ -1241,7 +1241,7 @@ describe('ensureApiServerEndpoint', () => {
     process.env.NODE_ENV = originalNodeEnv
   })
 
-  it('sets cluster.apiServerIps and apiServerPort when resolution succeeds', async () => {
+  it('sets _derived.kubeApiIps and _derived.kubeApiPort when resolution succeeds', async () => {
     const values: Record<string, any> = { cluster: {} }
     const deps = {
       resolveApiServerEndpoint: jest.fn().mockResolvedValue({ ips: ['172.233.54.96', '172.233.54.97'], port: 6443 }),
@@ -1249,38 +1249,17 @@ describe('ensureApiServerEndpoint', () => {
 
     await ensureApiServerEndpoint(values, deps, terminal('test'))
 
-    expect(values.cluster).toMatchObject({ apiServerIps: ['172.233.54.96', '172.233.54.97'], apiServerPort: 6443 })
+    expect(values._derived).toMatchObject({ kubeApiIps: ['172.233.54.96', '172.233.54.97'], kubeApiPort: 6443 })
   })
 
-  it('in test-mode does not override apiServerIps and apiServerPort already set', async () => {
+  it('in test-mode uses static information for templates', async () => {
     process.env.NODE_ENV = 'test'
-    const values: Record<string, any> = { cluster: { apiServerIps: ['1.2.3.4'], apiServerPort: 1234 } }
+    const values: Record<string, any> = {}
     const deps = { resolveApiServerEndpoint: jest.fn() }
 
     await ensureApiServerEndpoint(values, deps, terminal('test'))
 
-    expect(values.cluster).toMatchObject({ apiServerIps: ['1.2.3.4'], apiServerPort: 1234 })
-    expect(deps.resolveApiServerEndpoint).not.toHaveBeenCalled()
-  })
-
-  it('defaults apiServerPort to 6443 when the user sets only apiServerIps and cluster does not resolve', async () => {
-    const values: Record<string, any> = { cluster: { apiServerIps: ['1.2.3.4'] } }
-    const deps = { resolveApiServerEndpoint: jest.fn() }
-
-    await ensureApiServerEndpoint(values, deps, terminal('test'))
-
-    expect(values.cluster).toMatchObject({ apiServerIps: ['1.2.3.4'], apiServerPort: 6443 })
-    expect(deps.resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
-  })
-
-  it('skips resolution when NODE_ENV is test', async () => {
-    process.env.NODE_ENV = 'test'
-    const values: Record<string, any> = { cluster: {} }
-    const deps = { resolveApiServerEndpoint: jest.fn() }
-
-    await ensureApiServerEndpoint(values, deps, terminal('test'))
-
-    expect(values.cluster.apiServerIps).toBeUndefined()
+    expect(values._derived).toMatchObject({ kubeApiIps: ['127.0.0.1'], kubeApiPort: 6443 })
     expect(deps.resolveApiServerEndpoint).not.toHaveBeenCalled()
   })
 })

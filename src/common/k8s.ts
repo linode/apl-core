@@ -127,34 +127,25 @@ export const ensureApiServerEndpoint = async (
   values: Record<string, any>,
   deps: { resolveApiServerEndpoint: typeof resolveApiServerEndpoint },
   d: OtomiDebugger,
-): Promise<boolean> => {
-  const apiServerIps = get(values, 'cluster.apiServerIps')
-  const apiServerPort = get(values, 'cluster.apiServerPort')
-  if (Array.isArray(apiServerIps) && apiServerIps.length) {
-    if (!apiServerPort) set(values, 'cluster.apiServerPort', 6443)
-  }
+): Promise<void> => {
   if (process.env.NODE_ENV === 'test') {
-    // In test mode, keep static values
-    return false
+    // In test mode, use static values
+    set(values, '_derived.kubeApiIps', ['127.0.0.1'])
+    set(values, '_derived.kubeApiPort', 6443)
+    return
   }
 
-  let endpoint: { ips: string[]; port: number } | undefined
   try {
-    endpoint = await deps.resolveApiServerEndpoint()
+    const endpoint = await deps.resolveApiServerEndpoint()
+    if (endpoint) {
+      set(values, '_derived.kubeApiIps', endpoint.ips)
+      set(values, '_derived.kubeApiPort', endpoint.port)
+    } else {
+      d.warn('Could not resolve kube-apiserver endpoint.')
+    }
   } catch (error) {
     d.error(`Failed to resolve kube-apiserver endpoint: ${(error as Error).message}`)
   }
-  if (endpoint) {
-    if (!isEqual(endpoint.ips, apiServerIps) || endpoint.port !== apiServerPort) {
-      d.info('Updating kube-apiserver endpoint in values: ', endpoint)
-      set(values, 'cluster.apiServerIps', endpoint.ips)
-      set(values, 'cluster.apiServerPort', endpoint.port)
-      return true
-    }
-  } else {
-    d.warn('Could not resolve kube-apiserver endpoint. Keeping last-known values if applicable.')
-  }
-  return false
 }
 
 export const getK8sSecret = async (

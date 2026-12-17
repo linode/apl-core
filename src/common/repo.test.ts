@@ -657,109 +657,52 @@ describe('loading dynamic cluster values', () => {
       email: 'pipeline@cluster.local',
       username: undefined,
     }
-    let mockCluster: Record<string, any>
     let deps: { loadToSpec: jest.Mock }
 
     beforeEach(() => {
-      mockCluster = { name: 'demo', provider: 'linode' }
       deps = {
-        loadToSpec: jest.fn(async (spec, fileMap: FileMap) => {
-          if (fileMap.kind === 'AplCluster') {
-            await Promise.resolve()
-            set(spec, 'cluster', mockCluster)
-          }
-        }),
+        loadToSpec: jest.fn(),
       }
-    })
-
-    afterEach(() => {
-      jest.clearAllMocks()
     })
 
     it('attaches the resolved endpoint and Git configuration to the loaded values', async () => {
       resolveApiServerEndpoint.mockResolvedValue({ ips: ['172.233.54.96'], port: 8443 })
       const values = await loadValues('/tmp/values', deps)
 
-      expect(values.cluster).toEqual({
-        ...mockCluster,
-        apiServerIps: ['172.233.54.96'],
-        apiServerPort: 8443,
+      expect(values._derived).toEqual({
+        kubeApiIps: ['172.233.54.96'],
+        kubeApiPort: 8443,
       })
       expect(values.otomi.git).toEqual(mockGitConfig)
       expect(getGitCredentials).toHaveBeenCalledTimes(1)
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
-      expect(writeValuesToFile).toHaveBeenCalledTimes(1)
     })
 
     it('attaches only git config if resolution finds no endpoint', async () => {
       resolveApiServerEndpoint.mockResolvedValue(undefined)
       const values = await loadValues('/tmp/values', deps)
 
-      expect(values.cluster).toEqual(mockCluster)
+      expect(values._derived).toEqual(undefined)
       expect(values.otomi.git).toEqual(mockGitConfig)
       expect(getGitCredentials).toHaveBeenCalledTimes(1)
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
-      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
 
     it('attaches only git config if when resolution fails', async () => {
       resolveApiServerEndpoint.mockRejectedValue(new Error('unreachable'))
       const values = await loadValues('/tmp/values', deps)
 
-      expect(values.cluster).toEqual(mockCluster)
+      expect(values._derived).toEqual(undefined)
       expect(values.otomi.git).toEqual(mockGitConfig)
       expect(getGitCredentials).toHaveBeenCalledTimes(1)
       expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
-      expect(writeValuesToFile).not.toHaveBeenCalled()
     })
 
-    it('keeps cluster values if resolution finds no endpoint', async () => {
-      resolveApiServerEndpoint.mockResolvedValue(undefined)
-      mockCluster = {
-        ...mockCluster,
-        apiServerIps: ['172.233.54.96'],
-        apiServerPort: 8443,
-      }
-      const values = await loadValues('/tmp/values', deps)
-
-      expect(values.cluster).toEqual(mockCluster)
-      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
-      expect(writeValuesToFile).not.toHaveBeenCalled()
-    })
-
-    it('keeps cluster values if when resolution fails', async () => {
-      resolveApiServerEndpoint.mockRejectedValue(new Error('unreachable'))
-      mockCluster = {
-        ...mockCluster,
-        apiServerIps: ['172.233.54.96'],
-        apiServerPort: 8443,
-      }
-      const values = await loadValues('/tmp/values', deps)
-
-      expect(values.cluster).toEqual(mockCluster)
-      expect(resolveApiServerEndpoint).toHaveBeenCalledTimes(1)
-      expect(writeValuesToFile).not.toHaveBeenCalled()
-    })
-
-    it('in test mode, preserves a loaded endpoint and defaults its missing port', async () => {
+    it('in test mode, attaches static values', async () => {
       process.env.NODE_ENV = 'test'
-      mockCluster.apiServerIps = ['1.2.3.4']
-
       const values = await loadValues('/tmp/values', deps)
 
-      expect(values.cluster).toEqual({ ...mockCluster, apiServerPort: 6443 })
-      expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
-      expect(writeValuesToFile).not.toHaveBeenCalled()
-    })
-
-    it('in test mode, preserves a loaded endpoint and its configured port', async () => {
-      process.env.NODE_ENV = 'test'
-      mockCluster.apiServerIps = ['1.2.3.4']
-      mockCluster.apiServerPort = 1234
-
-      const values = await loadValues('/tmp/values', deps)
-
-      expect(values.cluster).toEqual(mockCluster)
+      expect(values._derived).toEqual({ kubeApiIps: ['127.0.0.1'], kubeApiPort: 6443 })
       expect(resolveApiServerEndpoint).not.toHaveBeenCalled()
       expect(writeValuesToFile).not.toHaveBeenCalled()
     })

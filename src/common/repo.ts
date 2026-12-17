@@ -527,14 +527,7 @@ export async function attachGitConfig(spec: Record<string, any>): Promise<Record
  */
 export async function attachClusterValues(spec: Record<string, any>): Promise<Record<string, any>> {
   await attachGitConfig(spec)
-  const updatedApiServer = await ensureApiServerEndpoint(
-    spec,
-    { resolveApiServerEndpoint },
-    terminal('repo:attachClusterValues'),
-  )
-  if (updatedApiServer) {
-    await saveValues(env.ENV_DIR, { cluster: spec.cluster }, {})
-  }
+  await ensureApiServerEndpoint(spec, { resolveApiServerEndpoint }, terminal('repo:attachClusterValues'))
   return spec
 }
 

@@ -25,8 +25,8 @@ otomiApi:
   dexEnabled: {{ $a.dex.enabled }}
   harborEnabled: {{ $a.harbor.enabled }}
 
-  apiServerIps: {{ $v.cluster.apiServerIps | toJson }}
-  apiServerResolvedPort: {{ $v.cluster.apiServerPort }}
+  apiServerIps: {{ $v._derived.kubeApiIps | toJson }}
+  apiServerResolvedPort: {{ $v._derived.kubeApiPort }}
   {{- if eq $v.cluster.linode.tier "enterprise" }}
   apiCiliumEntities:
     - kube-apiserver
