@@ -251,7 +251,8 @@ environments:
                 downloadKubeconfig: true
                 downloadDockerLogin: true
       {{- end }}
-      otomi: {}
+      otomi:
+        enableCoreEgressControl: {{ if eq $clusterProvider "linode" }}true{{ else }}false{{ end }}
       catalogs:
         default:
           name: default

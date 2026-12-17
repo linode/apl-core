@@ -14,7 +14,9 @@ spec:
       app.kubernetes.io/name: otomi-api
   policyTypes:
     - Ingress
+  {{- if .Values.otomiApi.enableEgressControl }}
     - Egress
+  {{- end }}
   ingress:
     - ports:
         {{- /* Allow ingress to api endpoint */}}
@@ -39,6 +41,7 @@ spec:
         - namespaceSelector:
             matchLabels:
               name: otomi
+  {{- if .Values.otomiApi.enableEgressControl }}
   egress:
     {{- if and .Values.otomiApi.apiServerIps .Values.otomiApi.apiServerResolvedPort }}
     {{- /* Kubernetes API server.
@@ -151,7 +154,8 @@ spec:
           port: 443
         - protocol: TCP
           port: 22
-{{- if .Values.otomiApi.apiCiliumEntities }}
+    {{- end }}{{/** if .Values.otomiApi.enableEgressControl */}}
+{{- if and .Values.otomiApi.enableEgressControl .Values.otomiApi.apiCiliumEntities }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

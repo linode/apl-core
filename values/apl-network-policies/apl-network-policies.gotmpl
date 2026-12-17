@@ -1,5 +1,6 @@
 {{- $v := .Values }}
 {{- $a := $v.apps }}
+{{- $o := $v | get "otomi" }}
 {{- $oa := $v.apps | get "otomi-api" }}
 {{- $cm := $v.apps | get "cert-manager" }}
 {{- $dnsProvider := $v | get "dns.provider" dict }}
@@ -22,6 +23,7 @@ otomiApi:
   dexEnabled: {{ $a.dex.enabled }}
   harborEnabled: {{ $a.harbor.enabled }}
 
+  enableEgressControl: {{ $o.enableCoreEgressControl }}
   apiServerIps: {{ $v.cluster.apiServerIps | toJson }}
   apiServerResolvedPort: {{ $v.cluster.apiServerPort }}
   {{- if eq $v.cluster.linode.tier "enterprise" }}
