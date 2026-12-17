@@ -44,6 +44,21 @@ ingressGatewaySelectors:
       matchLabels:
         gateway.networking.k8s.io/gateway-name: {{ $v.ingress.platformClass.className }}
 
+# The gateways of all ingress classes. In-cluster traffic to a public hostname goes straight to these pods.
+{{- $gatewayNames := list $v.ingress.platformClass.className }}
+{{- range $v.ingress.classes | default list }}
+  {{- $gatewayNames = append $gatewayNames .className }}
+{{- end }}
+allIngressGatewaySelectors:
+  - namespaceSelector:
+      matchLabels:
+        name: istio-system
+    podSelector:
+      matchExpressions:
+        - key: gateway.networking.k8s.io/gateway-name
+          operator: In
+          values: {{- uniq $gatewayNames | toYaml | nindent 12 }}
+
 # Managed Grafana instances of the teams, which are allowed to query platform data sources
 teamGrafanaSelectors:
 {{- range $teamId, $team := omit $v.teamConfig "admin" }}

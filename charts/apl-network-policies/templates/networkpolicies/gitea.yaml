@@ -119,8 +119,8 @@ spec:
       ports:
         - protocol: TCP
           port: 15012
-    # Allow platform hostnames, needed for login through Dex
-    {{- with .Values.ingressGatewaySelectors }}
+    # Allow public hostnames served in this cluster: login through Dex and webhooks to team services
+    {{- with .Values.allIngressGatewaySelectors }}
     - to:
         {{- . | toYaml | nindent 8 }}
       ports:
