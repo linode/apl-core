@@ -44,7 +44,7 @@ ingressGatewaySelectors:
       matchLabels:
         gateway.networking.k8s.io/gateway-name: {{ $v.ingress.platformClass.className }}
 
-# The gateways of all ingress classes. In-cluster traffic to a public hostname goes straight to these pods.
+# The gateways of all ingress classes. In-cluster traffic to a public hostname can go straight to these pods.
 {{- $gatewayNames := list $v.ingress.platformClass.className }}
 {{- range $v.ingress.classes | default list }}
   {{- $gatewayNames = append $gatewayNames .className }}
