@@ -52,13 +52,7 @@ export interface FileMap {
   pathGlob: string
   processAs: 'arrayItem' | 'mapItem'
   resourceGroup:
-    | 'platformApps'
-    | 'platformBackups'
-    | 'platformCatalogs'
-    | 'platformDatabases'
-    | 'platformSettings'
-    | 'team'
-    | 'users'
+    'platformApps' | 'platformBackups' | 'platformCatalogs' | 'platformDatabases' | 'platformSettings' | 'team'
   resourceDir: string
   loadToSpec: boolean
 }
@@ -481,13 +475,6 @@ export async function saveResourceGroupToFiles(
   // No longer writing secrets.*.yaml files
 }
 
-export function sortUserArraysByName(spec: Record<string, any>): Record<string, any> {
-  if (Array.isArray(spec.users) && spec.users.length > 0) {
-    spec.users.sort((a, b) => String(a?.email || '').localeCompare(String(b?.email || '')))
-  }
-  return spec
-}
-
 export function sortTeamConfigArraysByName(spec: Record<string, any>): Record<string, any> {
   if (!spec.teamConfig || typeof spec.teamConfig !== 'object') {
     return spec
@@ -593,7 +580,6 @@ export async function loadValues(envDir: string, deps = { loadToSpec }): Promise
     }),
   )
   sortTeamConfigArraysByName(spec)
-  sortUserArraysByName(spec)
   await attachClusterValues(spec)
   return spec
 }
