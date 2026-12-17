@@ -14,6 +14,24 @@
 [WARNING] No resource limits or requests were set. Consider setter resource requests and limits via the `resources` field.
 {{ end }}
 
+{{- if or
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.image "defaultRepository" "open-telemetry/opentelemetry-operator/opentelemetry-operator"))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.collectorImage "defaultRepository" "open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.opampBridgeImage "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.targetAllocatorImage "defaultRepository" "open-telemetry/opentelemetry-operator/target-allocator"))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.java "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.nodejs "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.php "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.python "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.dotnet "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.go "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.apacheHttpd "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.nginx "defaultRepository" ""))
+  (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.ruby "defaultRepository" ""))
+}}
+[NOTE] Legacy image repository values were detected. Without a non-empty global.imageRegistry, legacy repositories are rendered as-is. With a non-empty global.imageRegistry, the chart prefixes the legacy repository value, including any registry host already in the path. To migrate to separate registry and repository values, set the intended per-image registry explicitly and keep only the repository path. Custom path-only repositories with an empty per-image registry retain their previous rendering when no global override is set.
+{{- end }}
+
 {{ $.Chart.Name }} has been installed. Check its status by running:
   kubectl --namespace {{ template "opentelemetry-operator.namespace" . }} get pods -l "app.kubernetes.io/instance={{ $.Release.Name }}"
 

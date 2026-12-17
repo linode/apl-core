@@ -168,10 +168,62 @@ Return the name of the cert-manager.io/inject-ca-from annotation for webhooks an
 {{- end }}
 
 {{/*
+Build an image reference from registry and repository fields.
+A non-empty global image registry takes precedence over the per-image registry.
+Legacy repository values retain their existing behavior.
+*/}}
+{{- define "opentelemetry-operator.imageReference" -}}
+{{- $globalRegistry := "" -}}
+{{- if and .global .global.imageRegistry -}}
+{{- $globalRegistry = .global.imageRegistry -}}
+{{- end -}}
+{{- $repository := .image.repository -}}
+{{- $legacyRepository := include "opentelemetry-operator.usesLegacyImageRepository" . -}}
+{{- if $legacyRepository -}}
+{{- if $globalRegistry -}}
+{{- printf "%s/%s:%s" (trimSuffix "/" $globalRegistry) (trimPrefix "/" $repository) .tag -}}
+{{- else -}}
+{{- printf "%s:%s" $repository .tag -}}
+{{- end -}}
+{{- else -}}
+{{- $registry := coalesce $globalRegistry .image.registry "ghcr.io" -}}
+{{- printf "%s/%s:%s" (trimSuffix "/" $registry) (trimPrefix "/" $repository) .tag -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "opentelemetry-operator.usesLegacyImageRepository" -}}
+{{- $repository := .image.repository | default "" -}}
+{{- $repositoryHost := first (splitList "/" $repository) -}}
+{{- $repositoryHasRegistry := and (contains "/" $repository) (or (contains "." $repositoryHost) (contains ":" $repositoryHost) (eq $repositoryHost "localhost")) -}}
+{{- $registryIsUnset := or (not (hasKey .image "registry")) (empty .image.registry) -}}
+{{- $legacyFullyQualifiedRepository := and
+  $repositoryHasRegistry
+  (or
+    (not (hasKey .image "registry"))
+    (and (ne $repository .defaultRepository)
+      (or
+        (eq .image.registry "ghcr.io")
+        (empty .image.registry)
+      )
+    )
+  )
+-}}
+{{- $legacyPathOnlyRepository := and
+  (ne $repository "")
+  (ne $repository .defaultRepository)
+  (not $repositoryHasRegistry)
+  $registryIsUnset
+-}}
+{{- if or $legacyFullyQualifiedRepository $legacyPathOnlyRepository -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 The image to use for opentelemetry-operator.
 */}}
 {{- define "opentelemetry-operator.image" -}}
-{{- printf "%s:%s" .Values.manager.image.repository (default .Chart.AppVersion .Values.manager.image.tag) }}
+{{- include "opentelemetry-operator.imageReference" (dict "global" .Values.global "image" .Values.manager.image "defaultRepository" "open-telemetry/opentelemetry-operator/opentelemetry-operator" "tag" (default .Chart.AppVersion .Values.manager.image.tag)) -}}
 {{- end }}
 
 {{- define "opentelemetry-operator.featureGatesMap" -}}
