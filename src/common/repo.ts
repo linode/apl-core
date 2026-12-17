@@ -1,4 +1,3 @@
-import { env } from './envalid'
 import { existsSync, rmSync } from 'fs'
 import { rm, writeFile } from 'fs/promises'
 import { globSync } from 'glob'

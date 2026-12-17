@@ -13,7 +13,6 @@ import {
   sortTeamConfigArraysByName,
   attachGitConfig,
 } from 'src/common/repo'
-import { set } from 'lodash'
 import { writeValuesToFile } from './values'
 
 jest.mock('../common/values', () => ({

@@ -21,7 +21,7 @@ import {
 } from '@kubernetes/client-node'
 import retry, { Options } from 'async-retry'
 import { X509Certificate } from 'crypto'
-import { get, isEqual, map, mapValues, set } from 'lodash'
+import { isEqual, map, mapValues, set } from 'lodash'
 import { Writable } from 'stream'
 import { parse } from 'yaml'
 import { $ } from 'zx'
