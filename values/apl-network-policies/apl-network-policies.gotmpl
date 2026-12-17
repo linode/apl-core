@@ -18,12 +18,13 @@ netpols:
 
 # otomi-api-specific egress policy configuration
 otomiApi:
+  {{- if $o.enableCoreEgressControl }}
+  enableEgressControl: true
   giteaEnabled: {{ $a.gitea.enabled }}
   gitServerEnabled: {{ $a | get "git-server.enabled" }}
   dexEnabled: {{ $a.dex.enabled }}
   harborEnabled: {{ $a.harbor.enabled }}
 
-  enableEgressControl: {{ $o.enableCoreEgressControl }}
   apiServerIps: {{ $v.cluster.apiServerIps | toJson }}
   apiServerResolvedPort: {{ $v.cluster.apiServerPort }}
   {{- if eq $v.cluster.linode.tier "enterprise" }}
@@ -40,6 +41,9 @@ otomiApi:
     - '169.254.0.0/16'
   blockedEgressCidrsV6:
     - 'fc00::/7'
+  {{- else }}
+  enableEgressControl: false
+  {{- end }}
 
 ingressGatewaySelectors:
   - namespaceSelector:
