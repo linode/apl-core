@@ -95,7 +95,8 @@ gitea:
       GC_INTERVAL_TIME: 3600
       SESSION_LIFE_TIME: 600
     security:
-      ALLOWED_HOST_LIST: "*"
+      # "external" alone would block the Tekton event listeners, which have cluster-internal addresses.
+      ALLOWED_HOST_LIST: "external,el-gitea-webhook-*.team-*.svc.cluster.local"
     server:
       DOMAIN: {{ $giteaDomain }}
       ROOT_URL: "https://{{ $giteaDomain }}/"
