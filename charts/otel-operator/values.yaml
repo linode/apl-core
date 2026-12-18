@@ -2,6 +2,10 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
+global:
+  # -- Global registry for Operator-managed images. When non-empty, it overrides per-image registries.
+  imageRegistry: ""
+
 # -- Top level field indicating an override for the namespace
 namespaceOverride: ""
 
@@ -43,48 +47,74 @@ pdb:
 ##
 manager:
   image:
-    repository: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator
+    # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+    registry: ""
+    repository: open-telemetry/opentelemetry-operator/opentelemetry-operator
     # -- Overrides the image tag whose default is the chart appVersion.
     tag: ""
     imagePullPolicy: IfNotPresent
   collectorImage:
-    repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+    # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+    registry: ""
+    repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
     tag: 0.165.0
   opampBridgeImage:
+    # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+    registry: ""
     repository: ""
     tag: ""
   targetAllocatorImage:
-    repository: ghcr.io/open-telemetry/opentelemetry-operator/target-allocator
+    # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+    registry: ""
+    repository: open-telemetry/opentelemetry-operator/target-allocator
     tag: 0.165.0
   autoInstrumentationImage:
     java:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
     nodejs:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
     python:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
     dotnet:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
     apacheHttpd:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
     nginx:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
     # -- To enable Go instrumentation, manager.autoInstrumentation.go.enabled must be set to true
     go:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
     # -- To enable PHP instrumentation, manager.autoInstrumentation.php.enabled must be set to true
     php:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
     # -- To enable Ruby instrumentation, manager.autoInstrumentation.ruby.enabled must be set to true
     ruby:
+      # -- Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set.
+      registry: ""
       repository: ""
       tag: ""
 

@@ -57,32 +57,36 @@ _See [helm repo](https://helm.sh/docs/helm/helm_repo/) for command documentation
 For HTTPS repository:
 
 ```console
-helm install opentelemetry-operator open-telemetry/opentelemetry-operator
-  --set "manager.collectorImage.repository=ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"
+helm install opentelemetry-operator open-telemetry/opentelemetry-operator \
+  --set "manager.collectorImage.registry=ghcr.io" \
+  --set "manager.collectorImage.repository=open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"
 ```
 
 For OCI repository:
 
 ```console
-helm install opentelemetry-operator oci://ghcr.io/open-telemetry/opentelemetry-helm-charts/opentelemetry-operator
-  --set "manager.collectorImage.repository=ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"
+helm install opentelemetry-operator oci://ghcr.io/open-telemetry/opentelemetry-helm-charts/opentelemetry-operator \
+  --set "manager.collectorImage.registry=ghcr.io" \
+  --set "manager.collectorImage.repository=open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"
 ```
 
 If you created a custom namespace, like in the TLS Certificate Requirement section above, you will need to specify the namespace with the `--namespace` helm option:
 
 ```console
 helm install opentelemetry-operator open-telemetry/opentelemetry-operator \
---namespace opentelemetry-operator-system \
---set "manager.collectorImage.repository=ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"
+  --namespace opentelemetry-operator-system \
+  --set "manager.collectorImage.registry=ghcr.io" \
+  --set "manager.collectorImage.repository=open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"
 ```
 
 If you wish for helm to create an automatically generated self-signed certificate, make sure to set the appropriate values when installing the chart:
 
 ```console
 helm install opentelemetry-operator open-telemetry/opentelemetry-operator \
---set "manager.collectorImage.repository=ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s" \
---set admissionWebhooks.certManager.enabled=false \
---set admissionWebhooks.autoGenerateCert.enabled=true
+  --set "manager.collectorImage.registry=ghcr.io" \
+  --set "manager.collectorImage.repository=open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s" \
+  --set admissionWebhooks.certManager.enabled=false \
+  --set admissionWebhooks.autoGenerateCert.enabled=true
 ```
 
 _See [helm install](https://helm.sh/docs/helm/helm_install/) for command documentation._
@@ -352,6 +356,7 @@ EOF
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| global.imageRegistry | string | `""` | Global registry for Operator-managed images. When non-empty, it overrides per-image registries. |
 | namespaceOverride | string | `""` | Top level field indicating an override for the namespace |
 | replicaCount | int | `1` |  |
 | revisionHistoryLimit | int | `10` | The number of old history to retain to allow rollback. |
@@ -364,30 +369,43 @@ EOF
 | pdb.create | bool | `false` | Enable/disable a Pod Disruption Budget creation |
 | pdb.minAvailable | int | `1` | Minimum number/percentage of pods that should remain scheduled |
 | pdb.maxUnavailable | string | `""` | Maximum number/percentage of pods that may be made unavailable |
-| manager.image.repository | string | `"ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator"` |  |
+| manager.image.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
+| manager.image.repository | string | `"open-telemetry/opentelemetry-operator/opentelemetry-operator"` |  |
 | manager.image.tag | string | `""` | Overrides the image tag whose default is the chart appVersion. |
 | manager.image.imagePullPolicy | string | `"IfNotPresent"` |  |
-| manager.collectorImage.repository | string | `"ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"` |  |
+| manager.collectorImage.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
+| manager.collectorImage.repository | string | `"open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"` |  |
 | manager.collectorImage.tag | string | `"0.165.0"` |  |
+| manager.opampBridgeImage.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.opampBridgeImage.repository | string | `""` |  |
 | manager.opampBridgeImage.tag | string | `""` |  |
-| manager.targetAllocatorImage.repository | string | `"ghcr.io/open-telemetry/opentelemetry-operator/target-allocator"` |  |
+| manager.targetAllocatorImage.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
+| manager.targetAllocatorImage.repository | string | `"open-telemetry/opentelemetry-operator/target-allocator"` |  |
 | manager.targetAllocatorImage.tag | string | `"0.165.0"` |  |
+| manager.autoInstrumentationImage.java.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.java.repository | string | `""` |  |
 | manager.autoInstrumentationImage.java.tag | string | `""` |  |
+| manager.autoInstrumentationImage.nodejs.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.nodejs.repository | string | `""` |  |
 | manager.autoInstrumentationImage.nodejs.tag | string | `""` |  |
+| manager.autoInstrumentationImage.python.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.python.repository | string | `""` |  |
 | manager.autoInstrumentationImage.python.tag | string | `""` |  |
+| manager.autoInstrumentationImage.dotnet.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.dotnet.repository | string | `""` |  |
 | manager.autoInstrumentationImage.dotnet.tag | string | `""` |  |
+| manager.autoInstrumentationImage.apacheHttpd.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.apacheHttpd.repository | string | `""` |  |
 | manager.autoInstrumentationImage.apacheHttpd.tag | string | `""` |  |
+| manager.autoInstrumentationImage.nginx.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.nginx.repository | string | `""` |  |
 | manager.autoInstrumentationImage.nginx.tag | string | `""` |  |
-| manager.autoInstrumentationImage.go | object | `{"repository":"","tag":""}` | To enable Go instrumentation, manager.autoInstrumentation.go.enabled must be set to true |
-| manager.autoInstrumentationImage.php | object | `{"repository":"","tag":""}` | To enable PHP instrumentation, manager.autoInstrumentation.php.enabled must be set to true |
-| manager.autoInstrumentationImage.ruby | object | `{"repository":"","tag":""}` | To enable Ruby instrumentation, manager.autoInstrumentation.ruby.enabled must be set to true |
+| manager.autoInstrumentationImage.go | object | `{"registry":"","repository":"","tag":""}` | To enable Go instrumentation, manager.autoInstrumentation.go.enabled must be set to true |
+| manager.autoInstrumentationImage.go.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
+| manager.autoInstrumentationImage.php | object | `{"registry":"","repository":"","tag":""}` | To enable PHP instrumentation, manager.autoInstrumentation.php.enabled must be set to true |
+| manager.autoInstrumentationImage.php.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
+| manager.autoInstrumentationImage.ruby | object | `{"registry":"","repository":"","tag":""}` | To enable Ruby instrumentation, manager.autoInstrumentation.ruby.enabled must be set to true |
+| manager.autoInstrumentationImage.ruby.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentation.go.enabled | bool | `false` | Enable Go auto-instrumentation support in the operator. |
 | manager.autoInstrumentation.php.enabled | bool | `false` | Enable PHP auto-instrumentation support in the operator. |
 | manager.autoInstrumentation.ruby.enabled | bool | `false` | Enable Ruby auto-instrumentation support in the operator. |
