@@ -24,6 +24,11 @@
 #   * Monitoring namespace (for metrics)
 #   * CNPG system (for database management)
 #   * Internal gitea namespace communication
+# - Allows egress from the Gitea pod only to:
+#   * DNS, istiod and the ingress gateways
+#   * Its database and Valkey
+#   * Tekton event listeners in team namespaces (for webhooks)
+#   * Public addresses on 443 and 53
 #
 # For otomi-api (netpols.otomiApi: true):
 # - Creates a NetworkPolicy in the otomi namespace
