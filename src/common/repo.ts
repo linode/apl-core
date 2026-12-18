@@ -536,8 +536,6 @@ export async function attachClusterValues(spec: Record<string, any>): Promise<Re
 export function detachClusterValues(spec: Record<string, any>): Record<string, any> {
   if (process.env.NODE_ENV !== 'test') {
     unset(spec, 'otomi.git')
-    unset(spec, '_derived.kubeApiIps')
-    unset(spec, '_derived.kubeApiPort')
   }
   return spec
 }
