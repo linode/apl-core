@@ -553,7 +553,7 @@ environments:
               admissionController:
                 requests:
                   cpu: 100m
-                  memory: 128Mi
+                  memory: 192Mi
                 limits:
                   cpu: "1"
                   memory: 512Mi
