@@ -159,6 +159,12 @@ definitions:
             description: Akamai Edgegrid API client secret
             $ref: '#/definitions/wordCharacterPattern'
             x-secret: ''
+          zones:
+            title: Edge DNS zones
+            description: Exact Edge DNS primary zones to manage. When not set, the zone is derived from each domain filter by stripping its first label (e.g. "cluster.example.com" becomes "example.com").
+            items:
+              $ref: '#/definitions/domain'
+            type: array
         required:
           - host
           - accessToken
