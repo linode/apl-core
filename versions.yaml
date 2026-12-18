@@ -1,7 +1,7 @@
-api: main
-console: main
-tasks: main
-tools: main
-aplCharts: main
+api: v5.9.0
+console: v5.7.0
+tasks: v5.0.0
+tools: v4.0.1
+aplCharts: v1.7.0
 tty: v2.0.1
 gitServer: v0.3.2
