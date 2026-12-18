@@ -62,6 +62,11 @@ spec:
     kind: Sidecar
   - group: networking.istio.io
     kind: Gateway
+  # Can redirect a webhook to another address through the sidecar, bypassing the Gitea egress controls
+  - group: networking.istio.io
+    kind: ServiceEntry
+  - group: networking.istio.io
+    kind: WorkloadEntry
   - group: monitoring.coreos.com
     kind: ScrapeConfig
   roles:
