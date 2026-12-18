@@ -57,8 +57,6 @@ service:
   ipFamilyPolicy:  # @schema type: [string, null];  enum:[SingleStack, PreferDualStack, RequireDualStack, null]
   # -- If `true`, create a `Service` Kubernetes.
   enabled: true
-  # -- If `true`, create a `Service` Kubernetes.
-  enabled: true
 
 rbac:  # @schema additionalProperties: true
   # -- If `true`, create a `ClusterRole` & `ClusterRoleBinding` with access to the Kubernetes API.
