@@ -75,8 +75,22 @@ provider:
             name: akamai-dns
             key: EXTERNAL_DNS_AKAMAI_ACCESS_TOKEN
 
-    args:
+    {{- /* The webhook needs exact Edge DNS primary zones, while domainFilters usually hold the
+         cluster subdomain (e.g. cluster.example.com in zone example.com). Use the explicit zones
+         if set, otherwise derive them by stripping the first label of each domain filter. */}}
+    {{- $akamaiZones := $dns.provider.akamai | get "zones" list }}
+    {{- if not $akamaiZones }}
       {{- range $dns | get "domainFilters" list }}
+        {{- $filter := trimPrefix "." . }}
+        {{- $zone := regexReplaceAll "^[^.]+\\." $filter "" }}
+        {{- if not (contains "." $zone) }}
+          {{- $zone = $filter }}
+        {{- end }}
+        {{- $akamaiZones = append $akamaiZones $zone }}
+      {{- end }}
+    {{- end }}
+    args:
+      {{- range $akamaiZones | uniq }}
       - --zone={{ . }}
       {{- end }}
       - --dry-run=false
