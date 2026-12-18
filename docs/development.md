@@ -6,6 +6,7 @@ Effective development starts with an understanding the code structure and the re
 
 - [Navigating through code](#Navigating-through-code)
 - [GitHub Actions runtimes](#github-actions-runtimes)
+- [Deploying development branches](#deploying-development-branches)
 - [Values and data flow](#Values-repo-and-data-flow)
 - [Integrating core apps](#Integrating-core-apps)
 - [Working with the team-ns chart](#working-with-the-team-ns-chart)
@@ -45,6 +46,20 @@ JavaScript actions must use Node.js 24 or newer, including actions called by com
 The Linode CLI action currently calls a Node.js 20-based Python setup action. Workflows set up Python with `actions/setup-python@v7` and pass `setup-python: false` to the CLI action to skip that legacy step. Keep this pairing in every job that installs the CLI until its upstream action is updated.
 
 PR auto-approval uses `actions/github-script`, and release notifications use Slack's official action. Slack notifications include the release name, link, and notes as message text instead of converting GitHub Markdown into Slack blocks.
+
+## Deploying development branches
+
+Run the **Deploy APL** workflow (`.github/workflows/integration.yml`) to deploy independently selected component branches:
+
+- `core_branch`: core branch or tag, including the installer chart. Leave empty to use the workflow's selected ref.
+- `api_branch`: API branch. Leave empty to use the version bundled with the selected core image.
+- `console_branch`: console branch. Leave empty to use the version bundled with the selected core image.
+
+For example, set `core_branch=main`, `api_branch=main`, and `console_branch=feature/new-page` to test only console changes. These inputs also work when calling the workflow from another workflow.
+
+Wait for each selected branch's image build to publish to Docker Hub before deploying. Branch names are converted to image tags using the same normalization as the build workflows (for example, `feature/new-page` becomes `feature-new-page`). The workflow deploys existing images; it does not build them. Fork PR images are not published under their branch names.
+
+Console and API selections are saved as app image overrides in the cluster's values, so operator reconciles retain them. No edits to the source repository's `versions.yaml` are needed. When using `BYO_GIT`, remove any old component image overrides from the external values repository before relying on bundled defaults again.
 
 ## Reusable code snippets
 
