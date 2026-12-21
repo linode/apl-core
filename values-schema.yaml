@@ -161,7 +161,7 @@ definitions:
             x-secret: ''
           zones:
             title: Edge DNS zones
-            description: Exact Edge DNS primary zones to manage. When not set, the zone is derived from each domain filter by stripping its first label (e.g. "cluster.example.com" becomes "example.com").
+            description: Exact Edge DNS primary zones to manage, e.g. "example.com" for domain filter "cluster.example.com". Required for external-dns to manage records in Edge DNS.
             items:
               $ref: '#/definitions/domain'
             type: array
