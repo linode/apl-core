@@ -2561,6 +2561,9 @@ properties:
       useORCS:
         type: boolean
         description: Defines if the OCI Registry Cache Service (ORCS) is used to cache images from the public registry.
+      enableCoreEgressControl:
+        type: boolean
+        description: Defines if egress networking policies should be applied to core platform workloads. Enabled by default on Linode clusters. Disabled on other providers as compatibility has not been verified, but may be enabled if desired.
   ingress:
     properties:
       platformClass:
