@@ -1,5 +1,6 @@
 {{- $v := .Values }}
 {{- $a := $v.apps }}
+{{- $o := $v | get "otomi" }}
 {{- $oa := $v.apps | get "otomi-api" }}
 {{- $cm := $v.apps | get "cert-manager" }}
 {{- $dnsProvider := $v | get "dns.provider" dict }}
@@ -17,14 +18,19 @@ netpols:
 
 # otomi-api-specific egress policy configuration
 otomiApi:
+  {{- if $o.enableCoreEgressControl }}
+  enableEgressControl: true
   giteaEnabled: {{ $a.gitea.enabled }}
   gitServerEnabled: {{ $a | get "git-server.enabled" }}
+  dexEnabled: {{ $a.dex.enabled }}
+  harborEnabled: {{ $a.harbor.enabled }}
 
-
-  # Real (post-DNAT) kube-apiserver port(s), in addition to 443. LKE uses 6443;
-  # override via _rawValues if your provider's control-plane backend differs.
-  apiServerPorts:
-    - 6443
+  apiServerIps: {{ $v._derived.kubeApiIps | toJson }}
+  apiServerResolvedPort: {{ $v._derived.kubeApiPort }}
+  {{- if eq $v.cluster.linode.tier "enterprise" }}
+  apiCiliumEntities:
+    - kube-apiserver
+  {{- end }}
 
   # Private, CGNAT and link-local (cloud metadata) ranges
   blockedEgressCidrsV4:
@@ -35,6 +41,9 @@ otomiApi:
     - '169.254.0.0/16'
   blockedEgressCidrsV6:
     - 'fc00::/7'
+  {{- else }}
+  enableEgressControl: false
+  {{- end }}
 
 ingressGatewaySelectors:
   - namespaceSelector:
