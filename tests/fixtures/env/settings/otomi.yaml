@@ -3,9 +3,10 @@ metadata:
     name: otomi
 spec:
     aiEnabled: true
+    ## DO NOT DELETE. Present for test fixtures only. ##
+    # Supplied in actual clusters from Secret apl-git-config
+    # Kept here only for testing effect on templates
     git:
-        # Supplied in actual clusters from Secret apl-git-config
-        # Kept here only for testing effect on templates
         branch: test-branch
         email: pipeline@cluster.local
         repoUrl: http://gitea-http.gitea.svc.cluster.local:3000/otomi/values.git
