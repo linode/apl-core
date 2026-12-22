@@ -1,0 +1,16 @@
+{{- if include "grafana.sidecar.reloadScriptEnabled" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    {{- include "grafana.labels" . | nindent 4 }}
+  {{- with .Values.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  name: {{ include "grafana.fullname" . }}-sidecar-reload
+  namespace: {{ include "grafana.namespace" . }}
+data:
+  sidecar-reload.py: |
+    {{- .Files.Get "files/sidecar-reload.py" | nindent 4 }}
+{{- end }}
