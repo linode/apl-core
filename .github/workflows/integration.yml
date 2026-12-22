@@ -2,6 +2,15 @@ name: Deploy APL
 on:
   workflow_call:
     inputs:
+      core_branch:
+        description: 'Core branch or tag (empty uses the workflow ref)'
+        type: string
+      api_branch:
+        description: 'API branch (empty uses the version bundled with core)'
+        type: string
+      console_branch:
+        description: 'Console branch (empty uses the version bundled with core)'
+        type: string
       lke_tier:
         description: 'Linode Kubernetes Engine Tier'
         type: string
@@ -40,6 +49,15 @@ on:
         default: true
   workflow_dispatch:
     inputs:
+      core_branch:
+        description: 'Core branch or tag (empty uses the workflow ref)'
+        type: string
+      api_branch:
+        description: 'API branch (empty uses the version bundled with core)'
+        type: string
+      console_branch:
+        description: 'Console branch (empty uses the version bundled with core)'
+        type: string
       lke_tier:
         description: 'Linode Kubernetes Engine Tier'
         type: choice
@@ -127,8 +145,6 @@ permissions:
   contents: read
 
 env:
-  CACHE_REGISTRY: ghcr.io
-  CACHE_REPO: linode/apl-core
   REPO: linode/apl-core
   GIT_USER: svcAPLBot
   CHECK_CONTEXT: continuous-integration/integration-test
@@ -145,6 +161,10 @@ jobs:
   preprocess-input:
     name: Preprocess input variables
     runs-on: ubuntu-latest
+    outputs:
+      core-tag: ${{ steps.image-tags.outputs.core-tag }}
+      api-tag: ${{ steps.image-tags.outputs.api-tag }}
+      console-tag: ${{ steps.image-tags.outputs.console-tag }}
     steps:
       - name: Print user input
         env:
@@ -158,8 +178,14 @@ jobs:
           IS_PRE_INSTALLED: ${{ inputs.is_pre_installed }}
           DISABLE_ORCS: ${{ inputs.disableORCS }}
           BYO_GIT: ${{ inputs.BYO_GIT }}
+          CORE_REF: ${{ inputs.core_branch || github.head_ref || github.ref_name }}
+          API_BRANCH: ${{ inputs.api_branch }}
+          CONSOLE_BRANCH: ${{ inputs.console_branch }}
         run: |
           echo "ref: $COMMIT_REF"
+          echo "core: $CORE_REF"
+          echo "api: ${API_BRANCH:-bundled version}"
+          echo "console: ${CONSOLE_BRANCH:-bundled version}"
           echo "install_profile: $INSTALL_PROFILE"
           echo "lke_tier: $LKE_TIER"
           echo "ha_control_plane: $HA_CONTROL_PLANE"
@@ -169,6 +195,27 @@ jobs:
           echo "is_pre_installed: $IS_PRE_INSTALLED"
           echo "disableORCS: $DISABLE_ORCS"
           echo "BYO_GIT: $BYO_GIT"
+
+      - name: Determine image tags
+        id: image-tags
+        if: ${{ inputs.install_profile != 'no-apl' }}
+        env:
+          CORE_REF: ${{ inputs.core_branch || github.head_ref || github.ref_name }}
+          API_BRANCH: ${{ inputs.api_branch }}
+          CONSOLE_BRANCH: ${{ inputs.console_branch }}
+        run: |
+          for selection in "core=$CORE_REF" "api=$API_BRANCH" "console=$CONSOLE_BRANCH"; do
+            component=${selection%%=*}
+            ref=${selection#*=}
+            [[ -z "$ref" ]] && continue
+            # Match the tag normalization in each component's build workflow.
+            tag=$(echo "$ref" | sed 's/[^a-zA-Z0-9_.-]/-/g')
+            if [[ ! "$tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
+              echo "::error::Invalid image tag for $component: $tag" >&2
+              exit 1
+            fi
+            echo "$component-tag=$tag" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Validate BYO_GIT secrets
         if: ${{ inputs.BYO_GIT }}
@@ -345,6 +392,7 @@ jobs:
     name: Deploy to K8s cluster
     if: ${{ inputs.install_profile != 'no-apl' }}
     needs:
+      - preprocess-input
       - preprocess-linode-input
       - create-cluster
     outputs:
@@ -353,6 +401,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.core_branch || github.ref }}
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -487,10 +537,9 @@ jobs:
           IS_PRE_INSTALLED: ${{ inputs.is_pre_installed }}
           DISABLE_ORCS: ${{ inputs.disableORCS }}
           BYO_GIT: ${{ inputs.BYO_GIT }}
-          CACHE_REGISTRY: ${{ env.CACHE_REGISTRY }}
-          CACHE_REPO: ${{ env.CACHE_REPO }}
-          BOT_USERNAME: ${{ vars.BOT_USERNAME }}
-          BOT_PULL_TOKEN: ${{ secrets.BOT_PULL_TOKEN }}
+          CORE_TAG: ${{ needs.preprocess-input.outputs.core-tag }}
+          API_TAG: ${{ needs.preprocess-input.outputs.api-tag }}
+          CONSOLE_TAG: ${{ needs.preprocess-input.outputs.console-tag }}
         run: |
           touch values.yaml
 
@@ -504,10 +553,26 @@ jobs:
             "--set" "cluster.k8sContext=${LINODE_CLUSTER_CONTEXT}"
             "--set" "cluster.domainSuffix=${DOMAIN}"
             "--set" "otomi.hasExternalDNS=true"
-            "--set" "otomi.version=${GITHUB_REF##*/}"
+            "--set-string" "otomi.version=${CORE_TAG}"
             "--set" "apps.linode-cfw.enabled=true"
-            "--set" "operator.image.repository=docker.io/linode/apl-core"
+            "--set" "image.repository=docker.io/linode/apl-core"
+            "--set" "apps.apl-operator._rawValues.image.repository=docker.io/linode/apl-core"
           )
+
+          if [[ -n "$API_TAG" ]]; then
+            install_args+=(
+              "--set" "apps.otomi-api._rawValues.image.repository=docker.io/linode/apl-api"
+              "--set-string" "apps.otomi-api._rawValues.image.tag=${API_TAG}"
+              "--set" "apps.otomi-api._rawValues.image.pullPolicy=Always"
+            )
+          fi
+          if [[ -n "$CONSOLE_TAG" ]]; then
+            install_args+=(
+              "--set" "apps.otomi-console._rawValues.image.repository=docker.io/linode/apl-console"
+              "--set-string" "apps.otomi-console._rawValues.image.tag=${CONSOLE_TAG}"
+              "--set" "apps.otomi-console._rawValues.image.pullPolicy=Always"
+            )
+          fi
 
           if [[ "$DOMAIN_ZONE" == 'Zone-Linode' ]]; then
             if [[ -z "$LINODE_DNS_TOKEN" ]]; then
@@ -533,15 +598,6 @@ jobs:
           [[ "$IS_PRE_INSTALLED" == 'true' ]] && install_args+=(--set otomi.isPreInstalled=true)
           if [[ "$DISABLE_ORCS" == 'true' ]]; then
             install_args+=(--set otomi.useORCS=false)
-            if [[ ! ${GITHUB_REF##*/} =~ ^v[0-9].+$ ]]; then
-              # If a pipeline installs APL from the semver tag then pull container image from DockerHub
-              # Use cache registry otherwise
-              kubectl create secret docker-registry reg-otomi-github \
-                --docker-server="$CACHE_REGISTRY" \
-                --docker-username="$BOT_USERNAME" \
-                --docker-password="$BOT_PULL_TOKEN"
-              install_args+=("--set" "imageName=${CACHE_REGISTRY}/${CACHE_REPO}" "--set" "imagePullSecretNames[0]=reg-otomi-github")
-            fi
           fi
 
           if [[ "$BYO_GIT" == 'true' ]]; then
