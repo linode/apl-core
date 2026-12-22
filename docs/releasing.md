@@ -16,7 +16,7 @@ This guide covers how a new version of APL is released: cutting release branches
   - [7. Complete the release notes](#7-complete-the-release-notes)
 - [Patch releases after GA](#patch-releases-after-ga)
 - [Running the workflows from the GitHub CLI](#running-the-workflows-from-the-github-cli)
-- [Known issues](#known-issues)
+- [Things to keep in mind](#things-to-keep-in-mind)
 - [Future improvements](#future-improvements)
 
 ## Overview
@@ -296,7 +296,7 @@ gh workflow run release-create-from-branch.yml --ref releases/v6.6 -f is_prerele
 
 Check the result of a run with `gh run list --workflow <file>` and `gh run view <run-id> --log`.
 
-## Known issues
+## Things to keep in mind
 
 - **Cherry-pick order matters.** Always cherry-pick oldest first, in the order the PRs were merged to `main`, to avoid conflicts and missing dependencies between commits.
 - **`versions.yaml` must be fully pinned** on the release branch. Any `main` entry fails the semver check.
