@@ -76,7 +76,8 @@ provider:
             key: EXTERNAL_DNS_AKAMAI_ACCESS_TOKEN
 
     args:
-      {{- range $dns | get "domainFilters" list }}
+      {{- /* The webhook needs the exact Edge DNS primary zones; they are not derived from domainFilters. */}}
+      {{- range $dns.provider.akamai | get "zones" list | uniq }}
       - --zone={{ . }}
       {{- end }}
       - --dry-run=false

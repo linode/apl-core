@@ -1098,4 +1098,4 @@ environments:
           aiEnabled: false
         users: []
         versions:
-          specVersion: 79
+          specVersion: 80

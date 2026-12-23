@@ -4,6 +4,7 @@ import {
   filterChanges,
   preservePvcStorageClassInRawValues,
   processDeletionEntry,
+  setAkamaiDnsZones,
 } from 'src/cmd/migrate'
 import { terminal } from '../common/debug'
 
@@ -345,5 +346,52 @@ describe('preservePvcStorageClassInRawValues', () => {
 
     expect(values.databases.gitea.storageClass).toBe('preset-db-sc')
     expect(values.databases.harbor.storageClass).toBe('preset-db-sc')
+  })
+})
+
+describe('setAkamaiDnsZones', () => {
+  it('derives zones from domainFilters by stripping the first label', async () => {
+    const values: Record<string, any> = {
+      otomi: { hasExternalDNS: true },
+      dns: {
+        domainFilters: ['cluster-1.example.com', 'cluster-2.example.com', 'other.org'],
+        provider: { akamai: { host: 'akab.example.net' } },
+      },
+    }
+    await setAkamaiDnsZones(values)
+    expect(values.dns.provider.akamai.zones).toEqual(['example.com', 'other.org'])
+  })
+
+  it('keeps existing zones untouched', async () => {
+    const values: Record<string, any> = {
+      otomi: { hasExternalDNS: true },
+      dns: {
+        domainFilters: ['cluster.example.com'],
+        provider: { akamai: { zones: ['custom.example.com'] } },
+      },
+    }
+    await setAkamaiDnsZones(values)
+    expect(values.dns.provider.akamai.zones).toEqual(['custom.example.com'])
+  })
+
+  it('does nothing for non-akamai providers', async () => {
+    const values: Record<string, any> = {
+      otomi: { hasExternalDNS: true },
+      dns: { domainFilters: ['cluster.example.com'], provider: { linode: {} } },
+    }
+    await setAkamaiDnsZones(values)
+    expect(values.dns.provider.akamai).toBeUndefined()
+  })
+
+  it('does nothing when external-dns is not enabled', async () => {
+    const values: Record<string, any> = {
+      otomi: { hasExternalDNS: false },
+      dns: {
+        domainFilters: ['cluster.example.com'],
+        provider: { akamai: { host: 'akab.example.net' } },
+      },
+    }
+    await setAkamaiDnsZones(values)
+    expect(values.dns.provider.akamai.zones).toBeUndefined()
   })
 })

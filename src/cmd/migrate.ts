@@ -787,6 +787,25 @@ const deactivateGitServer = async (values: Record<string, any>) => {
   }
 }
 
+export const setAkamaiDnsZones = async (values: Record<string, any>) => {
+  const d = terminal('setAkamaiDnsZones')
+  // external-dns is only deployed when otomi.hasExternalDNS is true (see helmfile.d/snippets/derived.gotmpl)
+  if (!values?.otomi?.hasExternalDNS) return
+  const akamai = values?.dns?.provider?.akamai
+  if (!akamai || akamai.zones?.length) return
+  // Edge DNS needs the exact primary zone, whereas domainFilters usually hold the cluster subdomain
+  // (e.g. cluster.example.com in zone example.com), so strip the first label of each domain filter.
+  const zones: string[] = (values.dns.domainFilters ?? []).map((filter: string) => {
+    const trimmed = filter.replace(/^\./, '')
+    const zone = trimmed.replace(/^[^.]+\./, '')
+    return zone.includes('.') ? zone : trimmed
+  })
+  const uniqueZones = [...new Set(zones)]
+  if (!uniqueZones.length) return
+  d.info(`Setting Akamai Edge DNS zones to ${uniqueZones.join(', ')}`)
+  akamai.zones = uniqueZones
+}
+
 const customMigrationFunctions: Record<string, CustomMigrationFunction> = {
   valkeyAndOauth2RedisPVCMigration,
   preservePvcStorageClassInRawValues,
@@ -797,6 +816,7 @@ const customMigrationFunctions: Record<string, CustomMigrationFunction> = {
   removeSopsConfig,
   migrateGeneratedSecrets,
   deactivateGitServer,
+  setAkamaiDnsZones,
 }
 
 /**
