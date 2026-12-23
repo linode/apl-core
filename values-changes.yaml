@@ -82,3 +82,6 @@ changes:
       - oidc.allTeamsAdminGroupID
       - oidc.teamAdminGroupID
       - apps.dex.enabled
+  - version: 80
+    customFunctions:
+      - setAkamaiDnsZones
