@@ -88,7 +88,7 @@ jobs:
       - name: Compute next minor semver version
         if: steps.changes.outputs.code == 'true'
         id: compute-version
-        uses: linode/apl-gh-actions/actions/release-get-next-minor-version@v0.5.0
+        uses: linode/apl-gh-actions/actions/release-get-next-minor-version@v0.6.0
       - name: Set up Docker Buildx
         if: steps.changes.outputs.code == 'true'
         uses: docker/setup-buildx-action@v4
