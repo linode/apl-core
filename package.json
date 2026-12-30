@@ -12,7 +12,7 @@
     "@apidevtools/json-schema-ref-parser": "16.1.1",
     "@kubernetes/client-node": "2.0.2",
     "@linode/kubeseal-encrypt": "^1.0.1",
-    "@swaggerexpert/jsonpath": "^4.2.0",
+    "@swaggerexpert/jsonpath": "^5.0.0",
     "@types/deep-diff": "1.0.5",
     "@types/semver": "7.8.0",
     "ajv": "8.20.0",
