@@ -52,12 +52,13 @@ describe('values-schema apps.dex.extraRedirectURIs', () => {
     },
   })
 
-  it.each(['https://headlamp.example.com/oauth2/callback', 'https://app.example.com:8443/user/oauth2/my-idp/callback'])(
-    'should accept %s',
-    (uri) => {
-      expect(validate([uri])).toBe(true)
-    },
-  )
+  it.each([
+    'https://headlamp.example.com/oauth2/callback',
+    'https://app.example.com:8443/user/oauth2/my-idp/callback',
+    'https://app.example.com/my%20app/oauth2/callback',
+  ])('should accept %s', (uri) => {
+    expect(validate([uri])).toBe(true)
+  })
 
   it.each([
     'http://app.example.com/oauth2/callback',
@@ -67,6 +68,8 @@ describe('values-schema apps.dex.extraRedirectURIs', () => {
     'https://app.example.com/*',
     'https://user@app.example.com/oauth2/callback',
     'https://app.example.com/oauth2/callback#fragment',
+    'https://app.example.com/%ZZ',
+    'https://app.example.com/%4',
     'https://app.example.com/{{ .idpClientSecret }}',
     'https://app.example.com/oauth2/callback\n- https://evil.example.com',
   ])('should reject %j', (uri) => {
