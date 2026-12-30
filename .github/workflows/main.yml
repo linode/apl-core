@@ -1,11 +1,8 @@
 name: Build and publish Docker
 on:
+  # No paths-ignore on pull_request: build-test-cache is a required check, so it must always report.
+  # Docs-only PRs are detected in the "Detect code changes" step and skip the build steps instead.
   pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - 'adr/**'
-      - '.vscode/**'
-      - '**.md'
   push:
     branches:
       - main
@@ -65,19 +62,45 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - name: Detect code changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Only pull requests are filtered; push already uses paths-ignore and workflow_dispatch always builds.
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Keep in sync with the push paths-ignore list above.
+          code_files=$(git diff --name-only "$BASE_SHA"..."$HEAD_SHA" | grep -vE '^(docs/|adr/|\.vscode/)|\.md$' || true)
+          if [[ -n "$code_files" ]]; then
+            echo "Code changes detected:"
+            echo "$code_files"
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only docs/adr/.vscode/markdown changes; skipping build."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Compute next minor semver version
+        if: steps.changes.outputs.code == 'true'
         id: compute-version
         uses: linode/apl-gh-actions/actions/release-get-next-minor-version@v0.5.0
       - name: Set up Docker Buildx
+        if: steps.changes.outputs.code == 'true'
         uses: docker/setup-buildx-action@v4
       - name: Login to Docker Hub
-        if: env.SHOULD_PUSH == 'true'
+        if: steps.changes.outputs.code == 'true' && env.SHOULD_PUSH == 'true'
         uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ secrets.DOCKERHUB_LINODEBOT_USERNAME }}
           password: ${{ secrets.DOCKERHUB_LINODEBOT_TOKEN }}
       - name: Build, test, push
+        if: steps.changes.outputs.code == 'true'
         uses: docker/build-push-action@v7
         with:
           push: ${{ env.SHOULD_PUSH == 'true' }}

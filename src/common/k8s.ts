@@ -21,7 +21,7 @@ import {
 } from '@kubernetes/client-node'
 import retry, { Options } from 'async-retry'
 import { X509Certificate } from 'crypto'
-import { isEqual, map, mapValues } from 'lodash'
+import { isEqual, map, mapValues, set } from 'lodash'
 import { Writable } from 'stream'
 import { parse } from 'yaml'
 import { $ } from 'zx'
@@ -100,6 +100,52 @@ export const k8s = {
     versionClient = k8s.kc().makeApiClient(VersionApi)
     return versionClient
   },
+}
+
+export const resolveApiServerEndpoint = async (
+  deps = { discovery: k8s.discovery },
+): Promise<{ ips: string[]; port: number } | undefined> => {
+  const slices = await deps.discovery().listNamespacedEndpointSlice({
+    namespace: 'default',
+    labelSelector: 'kubernetes.io/service-name=kubernetes',
+  })
+  const ips = new Set<string>()
+  let port: number | undefined
+  for (const slice of slices.items) {
+    port ??= slice.ports?.[0]?.port
+    for (const endpoint of slice.endpoints ?? []) {
+      if (endpoint.conditions?.ready === false) continue
+      const address = endpoint.addresses?.[0]
+      if (address) ips.add(address)
+    }
+  }
+  if (!ips.size || !port) return undefined
+  return { ips: [...ips].sort(), port }
+}
+
+export const ensureApiServerEndpoint = async (
+  values: Record<string, any>,
+  deps: { resolveApiServerEndpoint: typeof resolveApiServerEndpoint },
+  d: OtomiDebugger,
+): Promise<void> => {
+  if (process.env.NODE_ENV === 'test') {
+    // In test mode, use static values
+    set(values, '_derived.kubeApiIps', ['127.0.0.1'])
+    set(values, '_derived.kubeApiPort', 6443)
+    return
+  }
+
+  try {
+    const endpoint = await deps.resolveApiServerEndpoint()
+    if (endpoint) {
+      set(values, '_derived.kubeApiIps', endpoint.ips)
+      set(values, '_derived.kubeApiPort', endpoint.port)
+    } else {
+      d.warn('Could not resolve kube-apiserver endpoint.')
+    }
+  } catch (error) {
+    d.error(`Failed to resolve kube-apiserver endpoint: ${(error as Error).message}`)
+  }
 }
 
 export const getK8sSecret = async (

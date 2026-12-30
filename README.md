@@ -102,7 +102,7 @@ One-click activation of the following Kubernetes Apps:
 
 Check out the [App Platform documentation](https://techdocs.akamai.com/app-platform/docs/getting-started) on Akamai Techdocs.
 
-Maintainers can find the repository release process in [Release.md](Release.md).
+Maintainers can find the repository release process in [docs/releasing.md](docs/releasing.md).
 
 ## License
 
