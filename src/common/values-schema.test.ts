@@ -62,6 +62,7 @@ describe('values-schema apps.dex.extraRedirectURIs', () => {
 
   it.each([
     'http://app.example.com/oauth2/callback',
+    'https://MyApp.example.com/oauth2/callback',
     'app.example.com/oauth2/callback',
     '/oauth2/callback',
     'https://*.example.com/oauth2/callback',
