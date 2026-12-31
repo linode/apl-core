@@ -1,12 +1,12 @@
 annotations:
   artifacthub.io/changes: |
-    - kind: security
-      description: Stop mounting a service account token into the Redis pod, and into the repo server pod unless repo server RBAC is configured
+    - kind: changed
+      description: Bump argo-cd to v3.6.6
   artifacthub.io/signKey: |
     fingerprint: 2B8F22F57260EFA67BE1C5824B11F800CD9D2252
     url: https://argoproj.github.io/argo-helm/pgp_keys.asc
 apiVersion: v2
-appVersion: v3.6.3
+appVersion: v3.6.6
 dependencies:
 - condition: redis-ha.enabled
   name: redis-ha
@@ -26,6 +26,6 @@ maintainers:
   url: https://argoproj.github.io/
 name: argo-cd
 sources:
+- https://github.com/argoproj/argo-helm
 - https://github.com/argoproj/argo-cd
-- https://github.com/argoproj/argo-helm/tree/main/charts/argo-cd
-version: 10.20.0
+version: 10.20.9
