@@ -14,7 +14,7 @@ image:
   # -- Redis image repository
   repository: public.ecr.aws/docker/library/redis
   # -- Redis image tag
-  tag: 8.8.0-alpine
+  tag: 8.8.2-alpine
   # -- Redis image pull policy
   pullPolicy: IfNotPresent
 
@@ -23,6 +23,16 @@ fullnameOverride: ""
 
 # -- Name override for Redis HA resources
 nameOverride: ""
+
+# -- Suffix appended to the fullname to build the Redis server StatefulSet name (`<fullname>-<statefulSetSuffix>`).
+# Changing this on an existing release is destructive: the new StatefulSet orphans the old one and its PVCs, and
+# `volumeClaimTemplates` are immutable so `helm upgrade` fails. Intended for new installs or migrations.
+statefulSetSuffix: server
+
+# -- Override the name of the data volume, also used as the prefix of the generated PVC name (`<dataVolumeOverride>-<statefulset-name>-<ordinal>`). Defaults to "data" when empty.
+# Changing this on an existing release is destructive: `volumeClaimTemplates` are immutable so `helm upgrade` fails and
+# existing PVCs are orphaned. Intended for new installs or migrations.
+dataVolumeOverride: ""
 
 ## Reference to one or more secrets to be used when pulling images
 ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
@@ -52,11 +62,24 @@ ro_replicas: ""
 # -- Kubernetes priorityClass name for the redis-ha-server pod
 priorityClassName: ""
 
+# Per-pod announce Services
+announceServices:
+  # -- Make the per-pod announce Services headless (`clusterIP: None`) so announce names resolve straight to pod IPs instead of going through kube-proxy. Switching an existing release requires deleting the announce Services first, as `clusterIP` is immutable.
+  headless: false
+
 # -- Custom labels for the redis pod
 labels: {}
 
 # -- Custom labels for redis service
 serviceLabels: {}
+
+# -- ipFamilyPolicy for the headless and announce Services (e.g. SingleStack / PreferDualStack). Empty = cluster default.
+# Changing the primary IP family of an existing Service is rejected by the API server, so existing releases must delete and recreate those Services.
+ipFamilyPolicy: ""
+
+# -- ipFamilies for the headless and announce Services (e.g. ["IPv6"]). Empty = cluster default.
+# Also applied to announce Services made headless via `announceServices.headless`. Changing the primary IP family of an existing Service is rejected by the API server, so existing releases must delete and recreate those Services.
+ipFamilies: []
 
 ## Custom labels for the redis configmap
 configmap:
@@ -137,7 +160,7 @@ haproxy:
     # -- HAProxy Image Repository
     repository: public.ecr.aws/docker/library/haproxy
     # -- HAProxy Image Tag
-    tag: 3.3.10-alpine
+    tag: 3.5.0-alpine
     # -- HAProxy Image PullPolicy
     pullPolicy: IfNotPresent
 
@@ -256,6 +279,11 @@ haproxy:
     check: 2s
     # -- haproxy.cfg `timeout tunnel` setting
     tunnel: 1h
+    # -- haproxy.cfg `timeout queue` setting, applies once `backendMaxConn` is reached. Unset uses `timeout connect`.
+    queue: ""
+  # -- Max concurrent connections HAProxy opens to each Redis server (`maxconn` on the backend `server` lines). Empty means unlimited.
+  # Keep it below `redis.config.maxclients` minus the connections used by Sentinel, replication, probes, health checks and the exporter.
+  backendMaxConn: ""
   # -- haproxy.cfg `check inter` setting
   checkInterval: 1s
   # -- haproxy.cfg `check fall` setting
@@ -292,6 +320,15 @@ haproxy:
   customConfig: ~
   # customConfig: |-
     # Define configuration here
+
+  ## Global HAProxy configuration section. This is inserted before the 'defaults' section.
+  ## Use this to configure global HAProxy settings like logging, performance tuning, etc.
+  # -- (string) Inserted verbatim before `defaults REDIS`; must include its own `global` line.
+  # Ignored when `haproxy.customConfig` is set.
+  globalConfig: ~
+  # globalConfig: |-
+  #   global
+  #     nbthread 2
 
   ## Place any additional configuration section to add to the default config-haproxy.cfg
   # -- (string) Allows to place any additional configuration section to add to the default config-haproxy.cfg
@@ -427,6 +464,8 @@ redis:
     successThreshold: 1
     # -- Failure threshold for liveness probe
     failureThreshold: 5
+    # -- Replaces the whole liveness probe when set (rendered as-is, ignores `enabled` and the other probe fields)
+    override: {}
 
   # -- Readiness probe parameters for redis container
   readinessProbe:
@@ -442,6 +481,8 @@ redis:
     successThreshold: 1
     # -- Failure threshold for readiness probe
     failureThreshold: 5
+    # -- Replaces the whole readiness probe when set (rendered as-is, ignores `enabled` and the other probe fields)
+    override: {}
 
   # -- Startup probe parameters for redis container
   startupProbe:
@@ -457,6 +498,8 @@ redis:
     successThreshold: 1
     # -- Failure threshold for startup probe
     failureThreshold: 5
+    # -- Replaces the whole startup probe when set (rendered as-is, ignores `enabled` and the other probe fields)
+    override: {}
 
   # -- Array with commands to disable
   disableCommands:
@@ -583,6 +626,8 @@ sentinel:
     successThreshold: 1
     # -- Failure threshold for liveness probe
     failureThreshold: 5
+    # -- Replaces the whole liveness probe when set (rendered as-is, ignores `enabled` and the other probe fields)
+    override: {}
 
   # readiness probe parameters for sentinel container
   readinessProbe:
@@ -597,6 +642,8 @@ sentinel:
     successThreshold: 3
     # -- Failure threshold for readiness probe
     failureThreshold: 5
+    # -- Replaces the whole readiness probe when set (rendered as-is, ignores `enabled` and the other probe fields)
+    override: {}
 
   # -- Startup probe parameters for redis container
   startupProbe:
@@ -612,6 +659,8 @@ sentinel:
     successThreshold: 1
     # -- Failure threshold for startup probe
     failureThreshold: 3
+    # -- Replaces the whole startup probe when set (rendered as-is, ignores `enabled` and the other probe fields)
+    override: {}
 
   # -- Minimum number of nodes expected to be live.
   quorum: 2
@@ -644,9 +693,14 @@ sentinel:
   #  limits:
   #    memory: 200Mi
 
-  # -- Container Lifecycle Hooks for sentinel container.
+  # -- Container Lifecycle Hooks for sentinel container. The default preStop hook keeps sentinel up until the local
+  # redis is no longer master; overriding `lifecycle` replaces it. A terminating replica takes up to ~12s longer.
   # Ref: https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/
-  lifecycle: {}
+  # @default -- see values.yaml
+  lifecycle:
+    preStop:
+      exec:
+        command: ["/bin/sh", "/health/sentinel_prestop.sh"]
 
   # -- additional volumeMounts for Sentinel container
   extraVolumeMounts: []
@@ -736,8 +790,12 @@ affinity: |
 topologySpreadConstraints:
   # -- Enable topology spread constraints
   enabled: false
+  # -- Pod label keys whose values are matched against the incoming pod, e.g. `[pod-template-hash, controller-revision-hash]` to spread each revision independently during rollouts. Keys the pod does not carry are ignored; requires Kubernetes 1.25+ (on by default from 1.27)
+  matchLabelKeys: []
   # -- Max skew of pods tolerated
   maxSkew: ""
+  # -- Node taint inclusion policy (Honor or Ignore); empty preserves the Kubernetes default (Ignore). Needs the NodeInclusionPolicyInPodTopologySpread feature: beta and on by default from Kubernetes 1.26, GA in 1.33
+  nodeTaintsPolicy: ""
   # -- Topology key for spread constraints
   topologyKey: ""
   # -- Enforcement policy, hard or soft
@@ -914,6 +972,17 @@ persistentVolume:
   annotations: {}
   # -- Labels for the volume
   labels: {}
+
+# -- StatefulSet PVC retention policy. Requires Kubernetes 1.27+; ignored when `persistentVolume.enabled` is false.
+# `Delete` removes the PVCs (data loss) on `helm uninstall` (whenDeleted) or scale-down (whenScaled).
+persistentVolumeClaimRetentionPolicy:
+  # -- Enable StatefulSet PersistentVolumeClaim retention policy
+  enabled: false
+  # -- PVC retention when the StatefulSet is deleted (`helm uninstall`). Allowed values: Retain, Delete (data loss)
+  whenDeleted: Retain
+  # -- PVC retention when the StatefulSet is scaled down. Allowed values: Retain, Delete (data loss)
+  whenScaled: Retain
+
 init:
   # -- Extra init resources
   resources: {}
@@ -1077,9 +1146,20 @@ splitBrainDetection:
   # -- Interval between redis sentinel and server split brain checks (in seconds)
   interval: 60
   retryInterval: 10
+  # -- Rounds of 10s the init container of pod 0 waits for a master to appear before it promotes itself, when no
+  # reachable member has a higher replication offset
+  masterlessWaitRounds: 12
+  # -- Consecutive checks that must find no master before the split-brain-fix container promotes a member
+  masterlessConfirmations: 5
+  # -- Seconds between the masterless confirmation checks
+  masterlessConfirmInterval: 5
+  # -- Scans for a promotable member before the split-brain-fix container gives up, when none answers
+  promoteScanAttempts: 6
+  # -- Consecutive checks that the master named by sentinel has not held the master role before it is healed
+  maxStaleMasterFailures: 3
   # -- splitBrainDetection resources
   resources: {}
-  # liveness probe parameters for split brain container
+  # -- Liveness probe for the split-brain-fix container. Rendered as-is, so any Kubernetes probe fields are accepted
   livenessProbe:
     # -- Initial delay in seconds for liveness probe
     initialDelaySeconds: 30
@@ -1096,7 +1176,7 @@ splitBrainDetection:
         - cat
         - /readonly-config/redis.conf
 
-  # readiness probe parameters for split brain container
+  # -- Readiness probe for the split-brain-fix container. Rendered as-is, so any Kubernetes probe fields are accepted
   readinessProbe:
     # -- Initial delay in seconds for readiness probe
     initialDelaySeconds: 30
@@ -1113,3 +1193,6 @@ splitBrainDetection:
         - sh
         - -c
         - test -d /proc/1
+
+  # -- Startup probe for the split-brain-fix container. Rendered as-is; no probe is set when empty
+  startupProbe: {}

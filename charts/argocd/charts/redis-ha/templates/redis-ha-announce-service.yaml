@@ -25,7 +25,17 @@ spec:
 {{- if (semverCompare ">=1.11-0" $.Capabilities.KubeVersion.Version) }}
   publishNotReadyAddresses: true
 {{- end }}
+  {{- if $root.Values.announceServices.headless }}
+  clusterIP: None
+  {{- else }}
   type: ClusterIP
+  {{- end }}
+  {{- if $root.Values.ipFamilyPolicy }}
+  ipFamilyPolicy: {{ $root.Values.ipFamilyPolicy }}
+  {{- end }}
+  {{- if $root.Values.ipFamilies }}
+  ipFamilies: {{ toYaml $root.Values.ipFamilies | nindent 2 }}
+  {{- end }}
   ports:
   {{- if ne (int $root.Values.redis.port) 0 }}
   - name: tcp-server
@@ -60,5 +70,5 @@ spec:
   selector:
     release: {{ $root.Release.Name }}
     app: {{ include "redis-ha.name" $root }}
-    "statefulset.kubernetes.io/pod-name": {{ $fullName }}-server-{{ $i }}
+    "statefulset.kubernetes.io/pod-name": {{ include "redis-ha.statefulSetName" $root }}-{{ $i }}
 {{- end }}
