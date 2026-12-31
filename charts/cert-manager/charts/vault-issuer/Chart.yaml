@@ -1,0 +1,27 @@
+annotations:
+  artifacthub.io/category: security
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/prerelease: "false"
+  artifacthub.io/recommendations: |
+    - url: https://artifacthub.io/packages/helm/cert-manager/cert-manager
+apiVersion: v2
+appVersion: v0.2.1
+description: vault-issuer is a cert-manager issuer that signs certificates using HashiCorp
+  Vault
+home: https://github.com/cert-manager/vault-issuer
+icon: https://raw.githubusercontent.com/cert-manager/community/4d35a69437d21b76322157e6284be4cd64e6d2b7/logo/logo-small.png
+keywords:
+- cert-manager
+- vault
+- issuer
+- tls
+kubeVersion: '>= 1.25.0-0'
+maintainers:
+- email: cert-manager-maintainers@googlegroups.com
+  name: cert-manager-maintainers
+  url: https://cert-manager.io
+name: vault-issuer
+sources:
+- https://github.com/cert-manager/vault-issuer
+type: application
+version: v0.2.1
