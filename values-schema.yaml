@@ -1617,6 +1617,14 @@ properties:
                 $ref: '#/definitions/wordCharacterPattern'
                 default: otomi
                 description: The OAuth2 client identifier platform applications will use against Dex.
+          extraRedirectURIs:
+            type: array
+            default: []
+            description: Additional redirect URIs to register for the platform client, for custom apps exposed behind the shared oauth2-proxy (e.g. https://myapp.example.com/oauth2/callback). The host must be under cluster.domainSuffix. Dex sends authorization codes to every registered URI, so only exact https URLs without wildcards, query or fragment are accepted.
+            items:
+              type: string
+              pattern: '^https://[a-z0-9.-]+(:[0-9]+)?(/([a-zA-Z0-9._~/-]|%[0-9A-Fa-f]{2})*)?$'
+            uniqueItems: true
           replicas:
             type: integer
             default: 2

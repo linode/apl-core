@@ -142,6 +142,7 @@ environments:
             replicas: 2
             idp:
               clientID: otomi
+            extraRedirectURIs: []
             networkPolicies:
               enabled: true
             resources:
