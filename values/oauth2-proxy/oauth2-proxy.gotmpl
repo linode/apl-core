@@ -38,6 +38,11 @@
   {{- end }}
 {{- end }}
 {{- $cookieDomains = concat $cookieDomains (sortAlpha $perTeamDomains) }}
+{{- /* Custom app hosts need their own entry, or the bare domain matches and the cookie covers every subdomain. */}}
+{{- range $uri := $v.apps.dex.extraRedirectURIs }}
+  {{- $cookieDomains = append $cookieDomains (urlParse $uri).hostname }}
+{{- end }}
+{{- $cookieDomains = uniq $cookieDomains }}
 
 config:
   existingSecret: oauth2-proxy-client-access

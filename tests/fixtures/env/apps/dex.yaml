@@ -5,6 +5,8 @@ spec:
     _rawValues: {}
     idp:
         clientID: otomi
+    extraRedirectURIs:
+        - https://myapp.dev.linode-apl.net/oauth2/callback
     replicas: 1
     resources:
         limits:

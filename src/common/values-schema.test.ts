@@ -1,3 +1,4 @@
+import Ajv from 'ajv'
 import { readFileSync } from 'fs'
 import { load } from 'js-yaml'
 import { join } from 'path'
@@ -39,5 +40,40 @@ describe('values-schema x-secret fields', () => {
     const offenders = collectRequiredGeneratedSecrets(schema)
 
     expect(offenders).toEqual([])
+  })
+})
+
+describe('values-schema apps.dex.extraRedirectURIs', () => {
+  const validate = new Ajv().compile({
+    type: 'array',
+    items: {
+      type: 'string',
+      pattern: schema.properties.apps.properties.dex.properties.extraRedirectURIs.items.pattern,
+    },
+  })
+
+  it.each([
+    'https://headlamp.example.com/oauth2/callback',
+    'https://app.example.com:8443/user/oauth2/my-idp/callback',
+    'https://app.example.com/my%20app/oauth2/callback',
+  ])('should accept %s', (uri) => {
+    expect(validate([uri])).toBe(true)
+  })
+
+  it.each([
+    'http://app.example.com/oauth2/callback',
+    'https://MyApp.example.com/oauth2/callback',
+    'app.example.com/oauth2/callback',
+    '/oauth2/callback',
+    'https://*.example.com/oauth2/callback',
+    'https://app.example.com/*',
+    'https://user@app.example.com/oauth2/callback',
+    'https://app.example.com/oauth2/callback#fragment',
+    'https://app.example.com/%ZZ',
+    'https://app.example.com/%4',
+    'https://app.example.com/{{ .idpClientSecret }}',
+    'https://app.example.com/oauth2/callback\n- https://evil.example.com',
+  ])('should reject %j', (uri) => {
+    expect(validate([uri])).toBe(false)
   })
 })
