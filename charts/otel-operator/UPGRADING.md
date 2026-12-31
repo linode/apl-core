@@ -1,5 +1,13 @@
 # Upgrade guidelines
 
+## 0.131.0 to 0.132.0
+
+The chart now supports separate `registry` and `repository` values for Operator-managed images, along with `global.imageRegistry`. A non-empty global registry takes precedence over per-image registries. When the per-image registry is empty, the chart uses `ghcr.io` for its default repositories.
+
+Recognized fully qualified legacy references (with the per-image registry omitted, empty, or set to `ghcr.io`) are preserved as-is when no global override is set. Custom path-only repositories with an empty per-image registry retain their previous rendering when no global override is set. With a non-empty `global.imageRegistry`, the chart prefixes the legacy repository value as-is, including any registry host already in it. This also applies to values carried forward with Helm's `--reuse-values`.
+
+For new custom path-only repository values, set the per-image registry explicitly to the intended host, such as `ghcr.io` or `docker.io`. When `global.imageRegistry` is empty, leaving the registry empty on a customized repository preserves its previous rendering; a non-empty `global.imageRegistry` takes precedence.
+
 ## 0.129.x to 0.130.0
 
 This chart updates the OpenTelemetry Operator to 0.164.0.
