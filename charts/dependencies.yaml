@@ -62,7 +62,7 @@ dependencies:
     version: 1.30.9
     repository: https://istio-release.storage.googleapis.com/charts
   - name: knative-operator
-    version: v1.24.0
+    version: v1.24.2
     repository: https://knative.github.io/operator
   - name: kserve-crd
     version: v0.21.0
