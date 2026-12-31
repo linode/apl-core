@@ -99,11 +99,18 @@ spec:
       - maxSkew: {{ .Values.topologySpreadConstraints.maxSkew | default 1 }}
         topologyKey: {{ .Values.topologySpreadConstraints.topologyKey | default "topology.kubernetes.io/zone" }}
         whenUnsatisfiable: {{ .Values.topologySpreadConstraints.whenUnsatisfiable | default "ScheduleAnyway" }}
+        {{- with .Values.topologySpreadConstraints.nodeTaintsPolicy }}
+        nodeTaintsPolicy: {{ . | quote }}
+        {{- end }}
         labelSelector:
           matchLabels:
             app: {{ template "redis-ha.name" . }}-haproxy
             release: {{ .Release.Name }}
             component: haproxy
+        {{- with .Values.topologySpreadConstraints.matchLabelKeys }}
+        matchLabelKeys:
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       initContainers:
       - name: config-init

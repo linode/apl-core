@@ -123,6 +123,8 @@ global:
     create: true
     # -- Default deny all ingress traffic
     defaultDenyIngress: false
+    # -- Namespace selector for metrics
+    metricsNamespaceSelector: {}
 
   # -- Default priority class for all components
   priorityClassName: ""
@@ -515,6 +517,9 @@ configs:
     # -- Known hosts to be added to the known host list by default.
     # @default -- See [values.yaml]
     knownHosts: |
+      [altssh.bitbucket.org]:443 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBPIQmuzMBuKdWeF4+a2sjSSpBK0iqitSQ+5BM9KhpexuGt20JpTVM7u5BDZngncgrqDMbWdxMWWOGtZ9UgbqgZE=
+      [altssh.bitbucket.org]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIazEu89wgQZ4bqs3d63QSMzYVa0MuJ2e2gKTKqu+UUO
+      [altssh.bitbucket.org]:443 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDQeJzhupRu0u0cdegZIa8e86EG2qOCsIsD1Xw0xSeiPDlCr7kq97NLmMbpKTX6Esc30NuoqEEHCuc7yWtwp8dI76EEEB1VqY9QJq6vk+aySyboD5QF61I/1WeTwu+deCbgKMGbUijeXhtfbxSxm6JwGrXrhBdofTsbKRUsrN1WoNgUa8uqN1Vx6WAJw1JHPhglEGGHea6QICwJOAr/6mrui/oB7pkaWKHj3z7d1IC4KWLtY47elvjbaTlkN04Kc/5LFEirorGYVbt15kAUlqGM65pk6ZBxtaO3+30LVlORZkxOh+LKL/BvbZ/iRNhItLqNyieoQj/uh/7Iv4uyH/cV/0b4WDSd3DptigWq84lJubb9t/DnZlrJazxyDCulTmKdOR7vs9gMTo+uoIrPSb8ScTtvw65+odKAlBj59dhnVp9zd7QUojOpXlL62Aw56U4oO+FALuevvMjiWeavKhJqlR7i5n9srYcrNV7ttmDw7kf/97P5zauIhxcjX+xHv4M=
       [ssh.github.com]:443 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
       [ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
       [ssh.github.com]:443 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=
@@ -844,6 +849,8 @@ controller:
       # maxAllowed:
       #   cpu: 1
       #   memory: 1Gi
+    # -- Additional VPA container policies appended after the main container policy, e.g. for injected sidecars
+    additionalContainerPolicies: []
     # -- The recommenders that will provide recommendations for vertical scaling. Only relevant if a named VPA recommender (e.g. one started with a custom recommender name) is in use; leave unset to use the cluster's default recommender
     ## Ref: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md#verticalpodautoscalerspec
     ## NOTE: specify only zero or one recommender as of VPA 1.7.1
@@ -919,6 +926,9 @@ controller:
   #    emptyDir: {}
 
   ## Application controller emptyDir volumes
+  # -- Volume sources for `home`, `tmp`. Unset entries use the component emptyDir settings.
+  existingVolumes: {}
+
   emptyDir:
     # -- EmptyDir size limit for application controller
     # @default -- `""` (defaults not set if not specified i.e. no size limit)
@@ -1294,6 +1304,8 @@ dex:
       # maxAllowed:
       #   cpu: 1
       #   memory: 1Gi
+    # -- Additional VPA container policies appended after the main container policy, e.g. for injected sidecars
+    additionalContainerPolicies: []
     # -- The recommenders that will provide recommendations for vertical scaling. Only relevant if a named VPA recommender (e.g. one started with a custom recommender name) is in use; leave unset to use the cluster's default recommender
     ## Ref: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md#verticalpodautoscalerspec
     ## NOTE: specify only zero or one recommender as of VPA 1.7.1
@@ -1367,6 +1379,9 @@ dex:
   volumes: []
 
   ## Dex server emptyDir volumes
+  # -- Volume sources for `staticFiles`, `dexConfig`. Unset entries use the component emptyDir settings.
+  existingVolumes: {}
+
   emptyDir:
     # -- EmptyDir size limit for Dex server
     # @default -- `""` (defaults not set if not specified i.e. no size limit)
@@ -1652,6 +1667,8 @@ redis:
       # maxAllowed:
       #   cpu: 1
       #   memory: 1Gi
+    # -- Additional VPA container policies appended after the main container policy, e.g. for injected sidecars
+    additionalContainerPolicies: []
     # -- The recommenders that will provide recommendations for vertical scaling. Only relevant if a named VPA recommender (e.g. one started with a custom recommender name) is in use; leave unset to use the cluster's default recommender
     ## Ref: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md#verticalpodautoscalerspec
     ## NOTE: specify only zero or one recommender as of VPA 1.7.1
@@ -1686,7 +1703,7 @@ redis:
       # -- Repository to use for the redis-exporter
       repository: ghcr.io/oliver006/redis_exporter
       # -- Tag to use for the redis-exporter
-      tag: v1.99.0
+      tag: v1.101.1
       # -- Image pull policy for the redis-exporter
       # @default -- `""` (defaults to global.image.imagePullPolicy)
       imagePullPolicy: ""
@@ -1979,7 +1996,7 @@ redis-ha:
     # -- Repository to use for the redis-exporter
     image: ghcr.io/oliver006/redis_exporter
     # -- Tag to use for the redis-exporter
-    tag: v1.99.0
+    tag: v1.101.1
   persistentVolume:
     # -- Configures persistence on Redis nodes
     enabled: false
@@ -2087,6 +2104,12 @@ externalRedis:
   secretAnnotations: {}
 
 redisSecretInit:
+  # -- (int) Maximum lifetime of the secret initialization Job in seconds
+  activeDeadlineSeconds: null
+  # -- (int) Maximum retries for the secret initialization Job
+  backoffLimit: null
+  # -- (bool) Override the ServiceAccount token mount policy on the secret initialization Pod
+  automountServiceAccountToken: null
   # -- Enable Redis secret initialization. If disabled, secret must be provisioned by alternative methods
   enabled: true
   # -- Redis secret-init name
@@ -2270,6 +2293,8 @@ server:
       # maxAllowed:
       #   cpu: 1
       #   memory: 1Gi
+    # -- Additional VPA container policies appended after the main container policy, e.g. for injected sidecars
+    additionalContainerPolicies: []
     # -- The recommenders that will provide recommendations for vertical scaling. Only relevant if a named VPA recommender (e.g. one started with a custom recommender name) is in use; leave unset to use the cluster's default recommender
     ## Ref: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md#verticalpodautoscalerspec
     ## NOTE: specify only zero or one recommender as of VPA 1.7.1
@@ -2329,7 +2354,7 @@ server:
       # -- Repository to use for extension installer image
       repository: "quay.io/argoprojlabs/argocd-extension-installer"
       # -- Tag to use for extension installer image
-      tag: "v1.1.0"
+      tag: "v1.1.1"
       # -- Image pull policy for extensions
       # @default -- `""` (defaults to global.image.imagePullPolicy)
       imagePullPolicy: ""
@@ -2431,6 +2456,9 @@ server:
   #    emptyDir: {}
 
   ## Argo CD server emptyDir volumes
+  # -- Volume sources for `pluginsHome`, `tmp`, `extensions`. Unset entries use the component emptyDir settings.
+  existingVolumes: {}
+
   emptyDir:
     # -- EmptyDir size limit for the Argo CD server
     # @default -- `""` (defaults not set if not specified i.e. no size limit)
@@ -3204,6 +3232,8 @@ repoServer:
       # maxAllowed:
       #   cpu: 1
       #   memory: 1Gi
+    # -- Additional VPA container policies appended after the main container policy, e.g. for injected sidecars
+    additionalContainerPolicies: []
     # -- The recommenders that will provide recommendations for vertical scaling. Only relevant if a named VPA recommender (e.g. one started with a custom recommender name) is in use; leave unset to use the cluster's default recommender
     ## Ref: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md#verticalpodautoscalerspec
     ## NOTE: specify only zero or one recommender as of VPA 1.7.1
@@ -3657,6 +3687,8 @@ applicationSet:
       # maxAllowed:
       #   cpu: 1
       #   memory: 1Gi
+    # -- Additional VPA container policies appended after the main container policy, e.g. for injected sidecars
+    additionalContainerPolicies: []
     # -- The recommenders that will provide recommendations for vertical scaling. Only relevant if a named VPA recommender (e.g. one started with a custom recommender name) is in use; leave unset to use the cluster's default recommender
     ## Ref: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md#verticalpodautoscalerspec
     ## NOTE: specify only zero or one recommender as of VPA 1.7.1
@@ -3716,6 +3748,9 @@ applicationSet:
   extraVolumes: []
 
   ## ApplicationSet controller emptyDir volumes
+  # -- Volume sources for `gpgKeyring`, `tmp`. Unset entries use the component emptyDir settings.
+  existingVolumes: {}
+
   emptyDir:
     # -- EmptyDir size limit for applicationSet controller
     # @default -- `""` (defaults not set if not specified i.e. no size limit)
@@ -4189,6 +4224,8 @@ notifications:
       # maxAllowed:
       #   cpu: 1
       #   memory: 1Gi
+    # -- Additional VPA container policies appended after the main container policy, e.g. for injected sidecars
+    additionalContainerPolicies: []
     # -- The recommenders that will provide recommendations for vertical scaling. Only relevant if a named VPA recommender (e.g. one started with a custom recommender name) is in use; leave unset to use the cluster's default recommender
     ## Ref: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md#verticalpodautoscalerspec
     ## NOTE: specify only zero or one recommender as of VPA 1.7.1
@@ -5000,6 +5037,8 @@ commitServer:
       # maxAllowed:
       #   cpu: 1
       #   memory: 1Gi
+    # -- Additional VPA container policies appended after the main container policy, e.g. for injected sidecars
+    additionalContainerPolicies: []
     # -- The recommenders that will provide recommendations for vertical scaling. Only relevant if a named VPA recommender (e.g. one started with a custom recommender name) is in use; leave unset to use the cluster's default recommender
     ## Ref: https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md#verticalpodautoscalerspec
     ## NOTE: specify only zero or one recommender as of VPA 1.7.1
