@@ -9,3 +9,11 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- range $type := list "alerts" "dashboards" "datasources" "notifiers" "plugins" "repositories" -}}
+  {{- $cfg := index $.Values.sidecar $type -}}
+  {{- range $name := concat (keys ($cfg.env | default dict)) (keys ($cfg.envValueFrom | default dict)) -}}
+    {{- if has (tpl $name $) (list "REQ_USERNAME" "REQ_PASSWORD" "REQ_USERNAME_FILE" "REQ_PASSWORD_FILE") -}}
+      {{- fail (printf "sidecar.%s: %s is not supported. k8s-sidecar sends it with every request, including downloads of *.url keys, which leaks the credentials. Pass the Grafana admin credentials as GRAFANA_API_USERNAME and GRAFANA_API_PASSWORD instead." $type (tpl $name $)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

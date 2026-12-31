@@ -36,8 +36,8 @@ API_NAMESPACE = os.environ.get("REPOSITORY_SYNC_NAMESPACE", "default")
 API_TIMEOUT = int(os.environ.get("REPOSITORY_SYNC_TIMEOUT", "300"))
 SKIP_TLS_VERIFY = os.environ.get("REPOSITORY_SYNC_SKIP_TLS_VERIFY", "false").lower() == "true"
 HEALTH_PORT = os.environ.get("HEALTH_PORT", "8080")
-USERNAME = os.environ.get("REQ_USERNAME", "")
-PASSWORD = os.environ.get("REQ_PASSWORD", "")
+USERNAME = os.environ.get("GRAFANA_API_USERNAME", "")
+PASSWORD = os.environ.get("GRAFANA_API_PASSWORD", "")
 
 COLLECTION = f"{API_URL}/apis/{API_GROUP_VERSION}/namespaces/{API_NAMESPACE}/repositories"
 DEFERRED_MARKER = os.path.join(FOLDER, ".repository-sync.deferred")
@@ -251,15 +251,20 @@ def locked_sync(timeout=API_TIMEOUT):
 
 
 def deferred_sync():
-    try:
-        wait_for(sidecar_ready, "initial sidecar sync")
-    except TimeoutError as e:
-        log("ERROR", str(e))
-        return 1
-    finally:
-        os.unlink(DEFERRED_MARKER)
-    # Nothing triggers another run after the initial sync, so wait as long as Grafana needs to start.
-    return locked_sync(timeout=None)
+    # Each run of the initial list starts one of these; the first to lock the marker syncs, the others exit.
+    # A lock, unlike a marker that only has to exist, is released when its process dies, so it cannot go stale.
+    with open(DEFERRED_MARKER, "w") as marker:
+        try:
+            fcntl.flock(marker, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        try:
+            wait_for(sidecar_ready, "initial sidecar sync")
+        except TimeoutError as e:
+            log("ERROR", str(e))
+            return 1
+        # Nothing triggers another run after the initial sync, so wait as long as Grafana needs to start.
+        return locked_sync(timeout=None)
 
 
 def main():
