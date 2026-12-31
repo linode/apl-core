@@ -473,6 +473,7 @@ jobs:
           EDGEDNS_CLIENT_TOKEN: ${{ secrets.EDGEDNS_CLIENT_TOKEN }}
           EDGEDNS_CLIENT_SECRET: ${{ secrets.EDGEDNS_CLIENT_SECRET }}
           EDGEDNS_HOST: ${{ secrets.EDGEDNS_HOST }}
+          EDGEDNS_ZONE: ${{ vars.EDGEDNS_ZONE }}
           LINODE_DNS_TOKEN: ${{ secrets.LINODE_DNS_TOKEN }}
           LINODE_DNS_ZONE: ${{ vars.LINODE_DNS_ZONE }}
           BYO_GIT_PAT: ${{ secrets.BYO_GIT_PAT }}
@@ -523,6 +524,7 @@ jobs:
               "--set" "dns.domainFilters[0]=${DOMAIN}"
               "--set" "dns.provider.akamai.clientSecret=${EDGEDNS_CLIENT_SECRET}"
               "--set" "dns.provider.akamai.host=${EDGEDNS_HOST}"
+              "--set" "dns.provider.akamai.zones[0]=${EDGEDNS_ZONE}"
               "--set" "dns.provider.akamai.accessToken=${EDGEDNS_ACCESS_TOKEN}"
               "--set" "dns.provider.akamai.clientToken=${EDGEDNS_CLIENT_TOKEN}"
             )
